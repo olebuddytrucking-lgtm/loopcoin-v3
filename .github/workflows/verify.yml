@@ -10,5 +10,13 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@v1
       - run: forge install OpenZeppelin/openzeppelin-contracts@v5.0.2 --no-git
       - run: forge install foundry-rs/forge-std@v1.9.7 --no-git
+      - name: Reject obsolete Foundry test names
+        run: |
+          if git grep -n -e 'function test'"Fail" -e 'testFailedVaultTransfer'"RollsBackClosureAndBalance"; then
+            exit 1
+          else
+            status=$?
+            test "$status" -eq 1
+          fi
       - run: forge build --sizes
       - run: forge test -vvv
