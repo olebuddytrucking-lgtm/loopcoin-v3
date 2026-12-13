@@ -81,12 +81,21 @@ contract LoopShieldRegressionTest is Test {
     function testThirdApprovalCannotRestartTimer() public {
         uint256 id = propose(RECIPIENT, 10 ether);
         approvePair(id);
-        vm.warp(block.timestamp + 1 days);
+        (,,,,, uint256 originalReady,,) = vault.operations(id);
+        vm.warp(originalReady - 1 days);
         vm.prank(C);
         vault.approve(id);
-        vm.warp(block.timestamp + 1 days);
+        (,,,,, uint256 updatedReady,,) = vault.operations(id);
+        assertEq(updatedReady, originalReady);
+        vm.warp(originalReady - 1);
+        vm.expectRevert();
+        vault.execute(id);
+        vm.warp(originalReady);
         vault.execute(id);
         assertEq(token.balanceOf(RECIPIENT), 10 ether);
+        assertEq(token.balanceOf(address(vault)), 90 ether);
+        (,,,,,,, bool completed) = vault.operations(id);
+        assertTrue(completed);
     }
 
     function test_RevertWhen_VaultTransferFails() public {
