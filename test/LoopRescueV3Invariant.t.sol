@@ -129,7 +129,38 @@ contract LoopRescueV3Handler is Test {
         vm.warp(ops[id].ready);
         _execute(id);
     }
-    function assertModel() external view {
+    // Exercise cancellation even while locked, then prove fresh rotation remains live.
+    function directedCancelLifecycle(uint256 seed) external {
+        uint8 kind = !locked && seed % 2 == 0 ? 0 : 1;
+        uint256 id = _propose(kind,seed,kind == 0 ? 1 ether : 0);
+        _vote(id,0,false);
+        _vote(id,1,false);
+        assertModel();
+        _vote(id,0,true);
+        assertEq(ops[id].cancels,1);
+        assertFalse(ops[id].canceled);
+        assertModel();
+        _vote(id,0,true); // exact DuplicateVote expected by model
+        assertEq(ops[id].cancels,1);
+        assertModel();
+        _vote(id,1,true);
+        assertEq(ops[id].cancels,2);
+        assertTrue(ops[id].canceled);
+        vm.warp(ops[id].ready);
+        _execute(id); // exact Closed expected even after timelock
+        assertFalse(ops[id].executed);
+        assertModel();
+        uint256 fresh = _propose(1,seed,0);
+        _vote(fresh,0,false);
+        _vote(fresh,1,false);
+        vm.warp(ops[fresh].ready);
+        uint256 beforeGen = gen;
+        _execute(fresh);
+        assertTrue(ops[fresh].executed);
+        assertEq(gen,beforeGen+1);
+        assertModel();
+    }
+    function assertModel() public view {
         assertEq(token.totalSupply(),1000 ether);
         assertEq(token.balanceOf(address(vault)),1000 ether-paid);
         assertEq(token.balanceOf(R),paid);
@@ -152,9 +183,10 @@ contract LoopRescueV3Invariant is StdInvariant,Test {
     LoopRescueV3Handler internal handler;
     function setUp() public {
         handler=new LoopRescueV3Handler();handler.initialize();
-        bytes4[] memory s=new bytes4[](7);
+        bytes4[] memory s=new bytes4[](8);
         s[0]=handler.propose.selector;s[1]=handler.vote.selector;s[2]=handler.execute.selector;
         s[3]=handler.lock.selector;s[4]=handler.advance.selector;s[5]=handler.boundary.selector;s[6]=handler.lifecycle.selector;
+        s[7]=handler.directedCancelLifecycle.selector;
         targetContract(address(handler));targetSelector(FuzzSelector(address(handler),s));
     }
     function invariant_RecoveryModel() public view {handler.assertModel();}
