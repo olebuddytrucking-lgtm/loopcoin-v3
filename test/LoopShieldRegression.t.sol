@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
+import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 import {LoopToken} from "../src/LoopToken.sol";
 import {LoopVaultV2} from "../src/LoopVaultV2.sol";
 import {LoopLimit} from "../src/LoopLimit.sol";
@@ -88,11 +89,11 @@ contract LoopShieldRegressionTest is Test {
         assertEq(token.balanceOf(RECIPIENT), 10 ether);
     }
 
-    function testFailedVaultTransferRollsBackClosureAndBalance() public {
+    function test_RevertWhen_VaultTransferFails() public {
         uint256 id = propose(RECIPIENT, 101 ether);
         approvePair(id);
         vm.warp(block.timestamp + vault.WITHDRAWAL_DELAY());
-        vm.expectRevert();
+        vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, address(vault), uint256(100 ether), uint256(101 ether)));
         vault.execute(id);
         (,,,,,,, bool closed) = vault.operations(id);
         assertFalse(closed);
@@ -102,6 +103,8 @@ contract LoopShieldRegressionTest is Test {
         vault.execute(id);
         assertEq(token.balanceOf(RECIPIENT), 101 ether);
         assertEq(token.balanceOf(address(vault)), 0);
+        (,,,,,,, bool completed) = vault.operations(id);
+        assertTrue(completed);
     }
 
     function testCooldownUsesLastSuccessfulPayment() public {
@@ -120,14 +123,26 @@ contract LoopShieldRegressionTest is Test {
         assertEq(token.balanceOf(address(vault)), 100 ether);
     }
 
-    function testFailedRoutinePaymentRollsBackCounters() public {
+    function test_RevertWhen_RoutinePaymentFails() public {
         LoopLimit empty = new LoopLimit(token, EVERYDAY, 5 ether, 10 ether);
-        vm.expectRevert();
+        vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, address(empty), uint256(0), uint256(1 ether)));
         vm.prank(EVERYDAY);
         empty.pay(RECIPIENT, 1 ether);
         assertEq(empty.spent(), 0);
         assertEq(empty.lastPayment(), 0);
         assertEq(token.balanceOf(RECIPIENT), 0);
+        assertEq(token.balanceOf(address(empty)), 0);
+    }
+
+    function test_PaymentSucceedsAfterFunding() public {
+        LoopLimit limit = new LoopLimit(token, EVERYDAY, 5 ether, 10 ether);
+        token.mint(address(limit), 1 ether);
+        vm.prank(EVERYDAY);
+        limit.pay(RECIPIENT, 1 ether);
+        assertEq(limit.spent(), 1 ether);
+        assertEq(limit.lastPayment(), block.timestamp);
+        assertEq(token.balanceOf(RECIPIENT), 1 ether);
+        assertEq(token.balanceOf(address(limit)), 0);
     }
 
     function testIndependentEverydayOwnerCannotApproveOrCancelVault() public {
