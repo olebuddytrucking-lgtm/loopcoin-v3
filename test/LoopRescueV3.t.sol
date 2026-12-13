@@ -124,4 +124,46 @@ contract LoopRescueV3Test is Test {
         vm.expectRevert(LoopVaultV3.InvalidSignerSet.selector); new LoopVaultV3(token,[A,A,C]);
         vm.expectRevert(LoopVaultV3.InvalidSignerSet.selector); new LoopVaultV3(token,[A,address(0),C]);
     }
+    function test_ApprovalAtExactSevenDays() public {
+        uint256 id = withdrawal(20 ether);
+        vm.warp(vm.getBlockTimestamp()+7 days);
+        pair(id);
+        uint256 deadline = ready(id);
+        assertEq(deadline,vm.getBlockTimestamp()+2 days);
+        vm.warp(deadline-1);
+        vm.expectRevert(LoopVaultV3.TooEarly.selector); vault.execute(id);
+        vm.warp(deadline); vault.execute(id);
+        assertEq(token.balanceOf(R),20 ether);
+    }
+    function test_ApprovalAfterSevenDaysRejected() public {
+        uint256 id = withdrawal(20 ether);
+        vm.warp(vm.getBlockTimestamp()+7 days+1);
+        vm.expectRevert(LoopVaultV3.Expired.selector);
+        vm.prank(A); vault.approve(id);
+        assertFalse(vault.approved(id,A));
+        assertEq(ready(id),0);
+    }
+    function test_OutsiderCannotExecuteEarly() public {
+        uint256 id = withdrawal(15 ether);
+        vm.prank(A); vault.approve(id);
+        vm.expectRevert(LoopVaultV3.NoQuorum.selector);
+        vm.prank(R); vault.execute(id);
+        vm.prank(B); vault.approve(id);
+        vm.warp(ready(id)-1);
+        vm.expectRevert(LoopVaultV3.TooEarly.selector);
+        vm.prank(R); vault.execute(id);
+        assertEq(token.balanceOf(R),0);
+        (,bool executed) = flags(id); assertFalse(executed);
+    }
+    function test_OutsiderRelaysOnlyAuthorizedOperation() public {
+        uint256 id = withdrawal(15 ether); pair(id);
+        uint256 r = rotation();
+        vm.warp(ready(id));
+        vm.prank(R); vault.execute(id);
+        assertEq(token.balanceOf(R),15 ether);
+        assertEq(token.balanceOf(address(vault)),85 ether);
+        assertEq(vault.generation(),1);
+        assertTrue(vault.isSigner(C)); assertFalse(vault.isSigner(D));
+        (,bool executed) = flags(r); assertFalse(executed);
+    }
 }
