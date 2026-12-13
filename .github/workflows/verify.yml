@@ -12,7 +12,7 @@ jobs:
       - name: Install isolated LoopKey crypto candidate
         run: |
           git clone --depth 1 --branch v5.4.0 https://github.com/OpenZeppelin/openzeppelin-contracts.git lib/loopkey-crypto
-          test "$(git -C lib/loopkey-crypto rev-parse HEAD | cut -c1-7)" = c64a1ed
+          test "$(git -C lib/loopkey-crypto rev-parse HEAD)" = c64a1edb67b6e3f4a15cca8909c9482ad33a02b0
       - run: forge install foundry-rs/forge-std@v1.9.7 --no-git
       - name: Reject obsolete Foundry test names
         run: |
