@@ -16,7 +16,7 @@ The development branch contains website/index.html and website/app.html. The lat
 
 ## Remaining gates
 
-Gate 6D and Gate 6E remain pending per README. Independent audit, legal review, domain, trademark and proposed NVT ticker clearance, official email and social accounts remain outstanding. Do not accept deposits, sell tokens, connect real wallets or deploy real-value currency. Internal contract identifiers are unchanged.
+Gate 6D and Gate 6E remain pending per README. Independent audit, legal review, domain, trademark and proposed NUVA ticker clearance, official email and social accounts remain outstanding. Do not accept deposits, sell tokens, connect real wallets or deploy real-value currency. Internal contract identifiers are unchanged.
 
 ## Historical context
 

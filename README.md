@@ -2,7 +2,7 @@
 
 **Together, value grows.**
 
-Community-first digital currency and ecosystem, formerly LoopCoin v3. NVT is the proposed currency symbol, pending clearance.
+Community-first digital currency and ecosystem, formerly LoopCoin v3. NUVA is the proposed currency symbol, pending clearance.
 
 ## Ecosystem
 
