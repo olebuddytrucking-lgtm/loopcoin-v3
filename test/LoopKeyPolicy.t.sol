@@ -39,12 +39,12 @@ contract LoopKeyPolicyTest is Test {
  function test_VaultCancelUnlock() public {uint256 id=unlock();check(address(v),abi.encodeCall(V.voteCancel,(id)),base(),P.ActionKind.VaultCancelUnlock);}
  function reject(address t,bytes memory d,P.IntentEpochs memory e,bytes4 err) internal {vm.expectRevert(err);p.classifyAndHash(A,t,d,e);}
  function test_InvalidTarget() public {reject(D,abi.encodeCall(L.pay,(B,1)),routine(),P.InvalidTarget.selector);}
- function test_UnsupportedSelector() public {vm.expectRevert(abi.encodeWithSelector(P.UnsupportedSelector.selector,V.execute.selector));p.classifyAndHash(A,address(v),abi.encodeCall(V.execute,(1)),base());}
+ function test_UnsupportedSelector() public {P.IntentEpochs memory e=base();vm.expectRevert(abi.encodeWithSelector(P.UnsupportedSelector.selector,V.execute.selector));p.classifyAndHash(A,address(v),abi.encodeCall(V.execute,(1)),e);}
  function test_Truncated() public {reject(address(l),hex"12",routine(),P.EmptyCalldata.selector);}
  function test_DirtyAddress() public {reject(address(l),abi.encodePacked(L.pay.selector,bytes32(uint256(uint160(B))|(1<<255)),bytes32(uint256(1))),routine(),P.InvalidActionParameters.selector);}
  function test_DirtyBool() public {reject(address(l),abi.encodePacked(L.setLocked.selector,bytes32(uint256(2))),routine(),P.InvalidActionParameters.selector);}
  function test_ZeroAmount() public {reject(address(l),abi.encodeCall(L.pay,(B,0)),routine(),P.InvalidActionParameters.selector);}
- function test_Nonexistent() public {vm.expectRevert(abi.encodeWithSelector(P.NonexistentOperation.selector,999));p.classifyAndHash(A,address(v),abi.encodeCall(V.approve,(999)),base());}
+ function test_Nonexistent() public {P.IntentEpochs memory e=base();vm.expectRevert(abi.encodeWithSelector(P.NonexistentOperation.selector,999));p.classifyAndHash(A,address(v),abi.encodeCall(V.approve,(999)),e);}
  function test_KeyEpoch() public {P.IntentEpochs memory e=routine();e.accountKeyEpoch++;reject(address(l),abi.encodeCall(L.pay,(B,1)),e,P.EpochMismatch.selector);}
  function test_RoutineGeneration() public {P.IntentEpochs memory e=routine();e.vaultGeneration=1;reject(address(l),abi.encodeCall(L.pay,(B,1)),e,P.EpochMismatch.selector);}
  function test_RoutineWithdrawalEpoch() public {P.IntentEpochs memory e=routine();e.withdrawalEpoch=1;reject(address(l),abi.encodeCall(L.pay,(B,1)),e,P.EpochMismatch.selector);}
