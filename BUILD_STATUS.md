@@ -16,7 +16,15 @@ The development branch contains website/index.html and website/app.html. The lat
 
 ## Remaining gates
 
-Gates 6D (delayed vault unlock), 6E (protected withdrawal execution) and 6F (cross-chain replay) are implemented on this branch: 190 passing tests, and a local deep campaign of 2,560,000 invariant calls with 0 reverts across seeds 0x1234, 0x5678, 0x9abc and 0xdef0. GitHub Actions results for the current head are the authoritative CI record. Independent audit, legal review, domain, trademark and proposed NUVA ticker clearance, official email and social accounts remain outstanding. Do not accept deposits, sell tokens, connect real wallets or deploy real-value currency.
+Gates 6D (delayed vault unlock), 6E (protected withdrawal execution) and 6F (cross-chain replay) are implemented on this branch: a reported local baseline of 190 passing tests and 2,560,000 invariant calls with 0 reverts across seeds 0x1234, 0x5678, 0x9abc and 0xdef0. GitHub Actions results for the current head are the authoritative CI record. Independent audit, legal review, domain, trademark and proposed NUVA ticker clearance, official email and social accounts remain outstanding. Do not accept deposits, sell tokens, connect real wallets or deploy real-value currency.
+
+## Remote Gates 6D–6F verification — December 14, 2026
+
+Commit dc65f8e38ed1ae2a5bc512b47ec76df59e1ad72c passed both standard Solidity runs (49398807844 and 49398821384) and all four IronNuvarethi seed jobs (49398821436). Each job reports 189 passed, 0 failed, 0 skipped. Foundry 1.10.1 reports four campaigns per seed at 1000 runs x 128 depth, totaling 2,048,000 handler calls across four seeds, with zero reported unexpected reverts. The issuance suite explicitly reports both invariant_budget and invariant_supply passing in one grouped campaign. The local 190/2,560,000 figures are reported separately; local Forge version and exact campaign-counting behavior were not independently confirmed. Seed 0x1234 reports concurrentLockCycle 7659, cancelRaceCycle 7604, unlockCycle 7533, expiryCycle 7526, crossChainCycle 7461 and withdrawalCycle 7426 handler invocations, not necessarily completed state transitions. Automated verification is not an audit.
+
+## Proposed Gate 7A
+
+A separate test-only adversarial issuance suite is being introduced. No production contract or dependency changes are included. Gate 7A is pending CI compilation and execution; no passing result is claimed.
 
 ## Historical context
 
