@@ -1,7 +1,9 @@
 {
   "name": "nuvarethi-v3",
-  "compatibility_date": "2026-12-13",
+  "compatibility_date": "2026-12-08",
   "assets": {
-    "directory": "./website"
+    "directory": "./website",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page"
   }
 }

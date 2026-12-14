@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-250 -250 500 500" fill="none">
+  <defs>
+    <ellipse id="ring" rx="142" ry="217"/>
+    <g id="pair"><use href="#ring"/><use href="#ring" transform="rotate(90)"/></g>
+    <g id="fan">
+      <use href="#pair"/><use href="#pair" transform="rotate(4)"/>
+      <use href="#pair" transform="rotate(8)"/><use href="#pair" transform="rotate(12)"/>
+      <use href="#pair" transform="rotate(16)"/>
+    </g>
+  </defs>
+  <g stroke="#ebce91" stroke-opacity=".54">
+    <circle r="238" stroke-dasharray="1 7" stroke-width="3"/>
+    <use href="#fan"/><use href="#fan" transform="rotate(30)"/><use href="#fan" transform="rotate(60)"/>
+    <circle r="119"/><circle r="112"/>
+  </g>
+  <path d="M-60 55V-55Q-60-70-45-55L45 55Q60 70 60 55V-55" stroke="#ebce91" stroke-linecap="round" stroke-width="13"/>
+  <path d="M-8-31Q-8-76 37-76Q37-34-8-31M8 31Q8 76-37 76Q-37 34 8 31" fill="#b5dbb6"/>
+</svg>

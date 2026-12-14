@@ -21,3 +21,15 @@ Gate 6D and Gate 6E remain pending per README. Independent audit, legal review, 
 ## Historical context
 
 The earlier partial-import status described the initial token and starter tests, with other components pending at that time. That description is not a current inventory. Consult the repository history for implementation details.
+
+## Cloudflare website deployment
+
+Use the existing Workers project `nuvarethi-v3`. In Workers & Pages → nuvarethi-v3 → Settings → Build, check the connected repository is `olebuddytrucking-lgtm/nuvarethi-v3`. Set the production **build branch** to `development/v3-verification` and disable builds from other branches for this site. Leave the GitHub default branch unchanged.
+
+Run from the repository root with no build command and deploy with `npx wrangler deploy`. The root `wrangler.jsonc` serves only `website/`. No Solidity build, wallet, secrets in source, or paid services are required. Check the selected commit before starting a fresh build. Retrying an older failed build may reuse the wrong revision.
+
+For a local check, run `npx wrangler deploy --dry-run`, then `npx wrangler dev --local`. Verify the same routes on the assigned public hostname after deployment.
+
+- Open `/` and follow the demo link to `/app`. Check that `/app.html` resolves to the same demo and an unknown path returns 404.
+- Review an amount, then edit it. Confirmation should disappear. Confirm two simulated payments of 5 and check that further payments are blocked.
+- Open Vault, Community and Safety. Record one demo vote, reset, and verify the starting balance and voting controls return.

@@ -1,0 +1,39 @@
+*{box-sizing:border-box}
+body{margin:0;background:#092b25;color:#f9f5e9;font:16px/1.55 system-ui,sans-serif}
+header,main,footer{width:min(1140px,92%);margin:auto}
+header,nav,.brand{display:flex;align-items:center;flex-wrap:wrap}
+header{padding:20px 0;justify-content:space-between;border-bottom:1px solid #386055;gap:10px}
+nav{gap:24px}
+a{color:#ebce91;text-underline-offset:4px}
+header a,.btn{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+header a:hover{text-decoration:underline}
+.brand{gap:10px;color:inherit;font:28px Georgia,serif;letter-spacing:-.04em}
+.brand img{width:42px}
+h1,h2{font:normal clamp(34px,4vw,54px)/1.06 Georgia,serif;letter-spacing:-.04em}
+h3{font-size:20px;line-height:1.25}
+button,.btn{cursor:pointer;border:0;background:#ebce91;color:#092b25;font:600 16px/1.3 system-ui;padding:14px 22px;border-radius:28px}
+button:hover,.btn:hover{background:#ffdfa1}
+:focus-visible{outline:3px solid #f3a93b;outline-offset:3px}
+small{font-size:13px;letter-spacing:.11em;text-transform:uppercase;color:#b5dbb6}
+.hero{display:grid;grid-template-columns:1.12fr 1fr;align-items:center;gap:3%;padding:64px 0}
+.hero h1{font-size:clamp(52px,7vw,94px);margin:24px 0;line-height:.99}
+em{color:#ebce91}
+.hero p{max-width:49ch;margin-bottom:26px;font-size:18px}
+.hero .muted,footer{color:#bdd2c7;font-size:14px}
+.art{width:100%;background:radial-gradient(circle,#275846,transparent 69%)}
+section,footer{border-top:1px solid #386055;padding:44px 0}
+section h2{margin:0 0 30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(265px,100%),1fr));gap:16px}
+.tile{border-radius:20px;background:#123b32;padding:24px;color:#d1e3d7}
+.tile h3{color:#fff7e3;margin:8px 0}
+.tile p{margin:0}
+@media(max-width:740px){
+  .hero{grid-template-columns:1fr;gap:0;padding:38px 0 22px}
+  .hero h1{font-size:clamp(42px,12vw,74px)}
+  .hero p{font-size:16px}
+  .art{width:min(80%,310px);margin:auto}
+  header,main,footer{width:89%}
+  header{padding:12px 0}
+  nav{gap:12px;font-size:14px}
+  section,footer{padding:32px 0}
+}

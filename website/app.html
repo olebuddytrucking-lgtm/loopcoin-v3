@@ -2,32 +2,22 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nuvarethi demo</title>
-<style>
-*{box-sizing:border-box}
-body{background:#e9eee5;color:#12382e;font:16px/1.5 system-ui;margin:0}
-main{max-width:540px;margin:auto;padding:24px}
-section{background:white;border-radius:20px;padding:22px;margin:15px 0}
-.balance{background:#12382e;color:white}
-h1{font-size:32px}
-h2{margin:0 0 12px}
-button{background:#12382e;color:white;border:0;border-radius:10px;padding:12px;font:inherit;cursor:pointer}
-input{font:inherit;padding:12px;width:100%;margin:8px 0}
-nav{display:flex;gap:6px;flex-wrap:wrap}
-a{color:#12382e}
-small{display:block}
-button:focus-visible{outline:3px solid #b38c37}
-[hidden]{display:none!important}
-</style>
+<title>Interactive demo · Nuvarethi</title>
+<meta name="description" content="Try a simulated payment or community vote. No real funds or wallet connection.">
+<meta name="theme-color" content="#092b25">
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/brand.css">
+<link rel="stylesheet" href="/app.css">
+<header><a class="brand" href="/"><img src="/mark.svg" alt="">Nuvarethi</a><a href="/">← Website</a></header>
 <main>
-<a href="index.html">← Website</a>
-<h1>◉ Nuvarethi</h1>
+<h1>Interactive demo</h1>
 <p>DEMO ONLY · No real funds or credentials. NVT is a proposed ticker, pending clearance.</p>
 <section class="balance">
 <small>Total simulated balance</small>
-<h1 id="total">600.00 NVT</h1>
+<div id="total">600.00 NVT</div>
 <p>Everyday: <span id="spend">100.00</span> · Vault: 500.00</p>
 </section>
+<noscript>Enable JavaScript to use this simulation.</noscript>
 <nav aria-label="Demo sections">
 <button data-tab="pay">Pay</button>
 <button data-tab="vault">Vault</button>
@@ -36,9 +26,9 @@ button:focus-visible{outline:3px solid #b38c37}
 </nav>
 <section id="pay">
 <h2>Preview a payment</h2>
-<label>Amount (demo NVT)<input id="amount" type="number" min="0.01" step="0.01" value="2">
+<label>Amount (demo NVT)<input id="amount" type="number" inputmode="decimal" max="5" min="0.01" step="0.01" value="2">
 </label>
-<p>Demo merchant · No network fee in simulation</p>
+<p>Demo merchant · Limit of 5 NVT per payment and 10 NVT per session.</p>
 <button id="preview">Review payment</button>
 <p id="review" role="status">
 </p>
@@ -71,34 +61,5 @@ button:focus-visible{outline:3px solid #b38c37}
 <button id="reset">Reset demo</button>
 </section>
 </main>
-<script>
-let balance=10000,pending=0;
-const $=id=>document.getElementById(id);
-function render(){ $('spend').textContent=(balance/100).toFixed(2);
-$('total').textContent=((balance+50000)/100).toFixed(2)+' NVT'}document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>['pay','vault','community','safety'].forEach(t=>$(t).hidden=t!==b.dataset.tab));
-$('amount').oninput=()=>{pending=0;
-$('confirm').hidden=true;
-$('review').textContent=''};
-$('preview').onclick=()=>{let n=Number($('amount').value)*100;
-pending=Number.isFinite(n)&&Math.abs(n-Math.round(n))<1e-7?Math.round(n):0;
-if(pending<=0||pending>500||10000-balance+pending>1000){pending=0;
-$('review').textContent='Amount exceeds demo limits (5 per payment, 10 total).';
-$('confirm').hidden=true;
-return}$('review').textContent='Send '+(pending/100).toFixed(2)+' NVT to demo merchant?';
-$('confirm').hidden=false};
-$('confirm').onclick=()=>{if(!pending)return;
-balance-=pending;
-let li=document.createElement('li');
-li.textContent='Simulated payment: '+(pending/100).toFixed(2)+' NVT';
-$('activity').append(li);
-pending=0;
-$('confirm').hidden=true;
-$('review').textContent='';
-$('result').textContent='Demo payment complete. No real funds moved.';
-render()};
-$('vote').onclick=()=>{$('vote').disabled=true;
-$('voteResult').textContent='Demo vote recorded locally.'};
-$('reset').onclick=()=>location.reload();
-
-</script>
+<script src="/app.js"></script>
 </html>

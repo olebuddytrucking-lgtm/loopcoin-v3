@@ -2,73 +2,52 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Nuvarethi — Together, value grows</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#092b25;color:#f5f1e5;font:17px/1.6 system-ui}
-header,main,footer{max-width:1160px;margin:auto;padding:28px}
-header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
-a{color:#e8cc88}
-nav a{margin:0 10px}
-h1{font-size:clamp(48px,8vw,104px);line-height:1;letter-spacing:-.065em;margin:30px 0}
-h2{font-size:38px;line-height:1.1}
-small,.muted{color:#b8d0c3}
-.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:40px;align-items:center;min-height:65vh}
-.orbit{aspect-ratio:1;border:1px solid #bba56a;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle,#34634b,transparent 65%);position:relative}
-.orbit:before,.orbit:after{content:'';position:absolute;inset:12%;border:1px solid #779c82;border-radius:50%}
-.orbit:after{inset:25%}
-.mark{font-size:clamp(80px,15vw,180px);color:#e8cc88;font-weight:200;z-index:1}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px}
-.tile{background:#143d32;border:1px solid #456353;border-radius:22px;padding:24px}
-section{margin:70px 0}
-.btn{display:inline-block;background:#e8cc88;color:#092b25;border-radius:12px;padding:14px 22px;font:inherit;font-weight:700;text-decoration:none}
-a:focus-visible{outline:3px solid white;outline-offset:4px}
-footer{border-top:1px solid #456353}
-@media(max-width:700px){.hero{grid-template-columns:1fr}
-.orbit{max-width:300px;margin:auto;width:100%}
-header,main,footer{padding:20px}
-}
-</style>
+<title>Nuvarethi — Community currency research</title>
+<meta name="description" content="Explore a community currency prototype with simulated payments, vault controls and voting.">
+<meta name="theme-color" content="#092b25">
+<link rel="icon" href="/mark.svg">
+<link rel="stylesheet" href="/brand.css">
 <header>
-<strong>◉ NUVARETHI</strong>
+<a class="brand" href="/"><img src="/mark.svg" alt="">Nuvarethi</a>
 <nav aria-label="Main navigation">
-<a href="#vision">Vision</a>
+<a href="#vision">Inside the demo</a>
 <a href="#proof">Progress</a>
-<a href="app.html">App demo</a>
+<a href="/app">App demo</a>
 </nav>
 </header>
 <main>
 <div class="hero">
 <div>
-<small>EXPERIMENTAL PROJECT · COMMUNITY FIRST</small>
-<h1>Together,<br>value grows.</h1>
-<p>Exploring everyday exchange, household spending tools and community participation through a digital currency research project.</p>
-<a class="btn" href="app.html">Explore the interactive demo</a>
+<small>Digital currency research</small>
+<h1>A currency<br>for <em>community.</em></h1>
+<p>How might a community currency work? Try a payment, explore spending limits and vote on a neighborhood project with simulated funds.</p>
+<a class="btn" href="/app">Try the interactive demo &nbsp; →</a>
 <p class="muted">In development. No token sale, deposits or live payments.</p>
 </div>
-<div class="orbit" aria-hidden="true">
-<span class="mark">N</span>
-</div>
+<img class="art" src="/orbit.svg" alt="">
 </div>
 <section id="vision">
-<h2>Value with a purpose.</h2>
+<h2>Inside the demo</h2>
 <div class="grid">
 <article class="tile">
+<small>01</small>
 <h3>Everyday exchange</h3>
 <p>Explore simulated spending limits and payment previews.</p>
 </article>
 <article class="tile">
+<small>02</small>
 <h3>Experimental savings safeguards</h3>
 <p>The proposed vault design explores independent approvals and waiting periods. No real funds are protected by this demo.</p>
 </article>
 <article class="tile">
+<small>03</small>
 <h3>Community voice</h3>
 <p>Try a simulated vote on a local project.</p>
 </article>
 </div>
 </section>
 <section id="proof">
-<h2>Progress, not promises.</h2>
+<h2>Development progress</h2>
 <div class="grid">
 <div class="tile">
 <h3>Open development</h3>
@@ -83,7 +62,7 @@ header,main,footer{padding:20px}
 <a href="https://github.com/olebuddytrucking-lgtm/nuvarethi-v3/tree/development/v3-verification">Development branch</a> · <a href="https://github.com/olebuddytrucking-lgtm/nuvarethi-v3/actions?query=branch%3Adevelopment%2Fv3-verification">Verification runs</a>. Automated tests are not an audit or a guarantee of safety.</p>
 </section>
 <section>
-<h2>Follow the development journey.</h2>
+<h2>Stay safe</h2>
 <p>Official email and social accounts are not yet established. Do not send funds or share recovery secrets to join.</p>
 </section>
 </main>
