@@ -15,7 +15,7 @@ contract AccountModelHandler is Test {
  A[2] public accounts; L[2] public limits; V[2] public vaults; P[2] public policies;
  struct Model {uint256 nonce;uint256 balance;uint256 spent;uint256 last;bool locked;bool vaultLocked;uint256 epoch;uint256 proposals;}
  Model[2] private m;
- uint256 public staleEpochRejections;uint256 public validExecutions;uint256 public rejectedAttempts;uint256 public clock;uint256 public received;
+ uint256 public quorumCycles;uint256 public staleEpochRejections;uint256 public validExecutions;uint256 public rejectedAttempts;uint256 public clock;uint256 public received;
  address constant RECIPIENT=address(0x12345);address constant B=address(0x2222);address constant C=address(0x3333);
  uint256 constant N=0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551;
  bytes32 constant ID=bytes32(uint256(1));
@@ -32,7 +32,7 @@ contract AccountModelHandler is Test {
    accounts[j].enrollInitialCredential(e,proof(accounts[j].enrollmentChallenge()));
    token.mint(address(limits[j]),100 ether);token.mint(address(vaults[j]),100 ether);m[j].balance=100 ether;
   }
-  payment(0,0);payment(1,0);mutate(0);mutate(1);staleEpoch(0);
+  payment(0,0);payment(1,0);mutate(0);mutate(1);staleEpoch(0);quorumCycle(0);
  }
  function proof(bytes32 challenge) private returns(A.Assertion memory q){
   q.authenticatorData=abi.encodePacked(sha256("loopcoin.example"),bytes1(0x05),uint32(1));
@@ -106,6 +106,39 @@ contract AccountModelHandler is Test {
   A.Intent memory fresh=make(j,true,abi.encodeCall(V.proposeUnlock,()));
   success(j,fresh,sign(j,fresh));m[j].proposals++;assertModel();
  }
+
+ function checkQuorum(uint256 j,uint256 id,uint8 votes,uint8 cancels,uint256 ready,bool canceled) private view {
+  (V.Kind kind,address target,address replacement,uint256 amount,uint256 gen,uint256 epoch,,uint256 actualReady,uint8 av,uint8 cv,bool closed,bool executed)=vaults[j].operations(id);
+  assertEq(uint8(kind),uint8(V.Kind.Withdrawal));assertEq(target,RECIPIENT);assertEq(replacement,address(0));assertEq(amount,1);
+  assertEq(gen,1);assertEq(epoch,m[j].epoch);assertEq(actualReady,ready);assertEq(av,votes);assertEq(cv,cancels);assertEq(closed,canceled);assertFalse(executed);
+  assertEq(vaults[j].approved(id,address(accounts[j])),votes>=1);assertEq(vaults[j].approved(id,B),votes>=2);
+  assertEq(vaults[j].cancelApproved(id,address(accounts[j])),cancels>=1);assertEq(vaults[j].cancelApproved(id,B),cancels>=2);assertModel();
+ }
+ function nativeReject(uint256 j,uint256 id,bytes4 err) private {
+  (bool ok,bytes memory out)=address(vaults[j]).call(abi.encodeCall(V.execute,(id)));
+  assertFalse(ok);assertEq(out,abi.encodeWithSelector(err));assertModel();
+ }
+ function quorumCycle(uint256 seed) public {
+  uint256 j=seed%2;
+  if(m[j].vaultLocked){
+   vm.prank(B);uint256 unlockId=vaults[j].proposeUnlock();m[j].proposals++;
+   vm.prank(B);vaults[j].approve(unlockId);vm.prank(C);vaults[j].approve(unlockId);
+   clock+=2 days;vm.warp(clock);vaults[j].execute(unlockId);m[j].vaultLocked=false;m[j].epoch++;
+  }
+  A.Intent memory i=make(j,true,abi.encodeCall(V.proposeWithdrawal,(RECIPIENT,1)));
+  success(j,i,sign(j,i));uint256 id=++m[j].proposals;checkQuorum(j,id,0,0,0,false);
+  i=make(j,true,abi.encodeCall(V.approve,(id)));success(j,i,sign(j,i));checkQuorum(j,id,1,0,0,false);
+  nativeReject(j,id,V.NoQuorum.selector);
+  i=make(j,true,abi.encodeCall(V.approve,(id)));reject(j,i,sign(j,i),abi.encodeWithSelector(A.DownstreamExecutionFailed.selector,abi.encodeWithSelector(V.DuplicateVote.selector)));checkQuorum(j,id,1,0,0,false);
+  vm.prank(B);vaults[j].approve(id);uint256 ready=clock+2 days;checkQuorum(j,id,2,0,ready,false);
+  nativeReject(j,id,V.TooEarly.selector);
+  i=make(j,true,abi.encodeCall(V.voteCancel,(id)));success(j,i,sign(j,i));checkQuorum(j,id,2,1,ready,false);
+  i=make(j,true,abi.encodeCall(V.voteCancel,(id)));reject(j,i,sign(j,i),abi.encodeWithSelector(A.DownstreamExecutionFailed.selector,abi.encodeWithSelector(V.DuplicateVote.selector)));checkQuorum(j,id,2,1,ready,false);
+  vm.prank(B);vaults[j].voteCancel(id);checkQuorum(j,id,2,2,ready,true);
+  clock=ready;vm.warp(clock);nativeReject(j,id,V.Closed.selector);checkQuorum(j,id,2,2,ready,true);
+  i=make(j,true,abi.encodeCall(V.proposeWithdrawal,(RECIPIENT,1)));success(j,i,sign(j,i));uint256 fresh=++m[j].proposals;checkQuorum(j,fresh,0,0,0,false);
+  quorumCycles++;
+ }
  function crossAccount(uint256 seed) external {
   uint256 j=seed%2;A.Intent memory i=make(j,false,abi.encodeCall(L.pay,(RECIPIENT,1)));A.Assertion memory q=sign(j,i);
   reject(1-j,i,q,abi.encodeWithSelector(A.InvalidAccount.selector));assertModel();
@@ -128,6 +161,6 @@ contract AccountModelHandler is Test {
 }
 contract LoopKeyAccountInvariantTest is StdInvariant,Test {
  AccountModelHandler h;
- function setUp() public {h=new AccountModelHandler();h.initialize();bytes4[] memory s=new bytes4[](9);s[0]=h.payment.selector;s[1]=h.spendingLock.selector;s[2]=h.mutate.selector;s[3]=h.replay.selector;s[4]=h.advance.selector;s[5]=h.vaultAction.selector;s[6]=h.crossAccount.selector;s[7]=h.duplicateEnroll.selector;s[8]=h.staleEpoch.selector;targetContract(address(h));targetSelector(FuzzSelector(address(h),s));}
- function invariant_AccountModel() public view {h.assertModel();assertGe(h.validExecutions(),2);assertGe(h.rejectedAttempts(),2);assertGe(h.staleEpochRejections(),1);}
+ function setUp() public {h=new AccountModelHandler();h.initialize();bytes4[] memory s=new bytes4[](10);s[0]=h.payment.selector;s[1]=h.spendingLock.selector;s[2]=h.mutate.selector;s[3]=h.replay.selector;s[4]=h.advance.selector;s[5]=h.vaultAction.selector;s[6]=h.crossAccount.selector;s[7]=h.duplicateEnroll.selector;s[8]=h.staleEpoch.selector;s[9]=h.quorumCycle.selector;targetContract(address(h));targetSelector(FuzzSelector(address(h),s));}
+ function invariant_AccountModel() public view {h.assertModel();assertGe(h.validExecutions(),2);assertGe(h.rejectedAttempts(),2);assertGe(h.staleEpochRejections(),1);assertGe(h.quorumCycles(),1);}
 }
