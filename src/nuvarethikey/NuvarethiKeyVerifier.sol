@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
-import {LoopKeyP256} from "./LoopKeyP256.sol";
-import {Base64} from "../../lib/loopkey-crypto/contracts/utils/Base64.sol";
+import {NuvarethiKeyP256} from "./NuvarethiKeyP256.sol";
+import {Base64} from "../../lib/nuvarethikey-crypto/contracts/utils/Base64.sol";
 
 /// @notice Experimental assertion primitive, NOT account authorization.
 /// @dev Caller must bind challenge and public key to trusted account state.
 /// Supports only extension-free, flat ASCII client data and same-origin UV assertions.
-contract LoopKeyVerifier {
+contract NuvarethiKeyVerifier {
     bytes32 public immutable rpIdHash;
     bytes32 public immutable originHash;
     error InvalidAuthenticatorData();
@@ -34,7 +34,7 @@ contract LoopKeyVerifier {
         (bytes32 origin,bytes32 encodedChallenge)=parse(bytes(json));
         if(origin!=originHash) revert OriginMismatch();
         if(encodedChallenge!=keccak256(bytes(Base64.encodeURL(abi.encodePacked(challenge))))) revert ChallengeMismatch();
-        if(!LoopKeyP256.verify(sha256(abi.encodePacked(auth,sha256(bytes(json)))),r,s,x,y)) revert InvalidP256Signature();
+        if(!NuvarethiKeyP256.verify(sha256(abi.encodePacked(auth,sha256(bytes(json)))),r,s,x,y)) revert InvalidP256Signature();
         return true;
     }
     function ws(bytes memory b,uint256 i) private pure returns(uint256) {

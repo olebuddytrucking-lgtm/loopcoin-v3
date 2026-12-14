@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {Script,console2} from "forge-std/Script.sol";
-import {LoopToken} from "../src/LoopToken.sol";
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
 import {MembershipRegistry} from "../src/MembershipRegistry.sol";
 import {IssuanceController} from "../src/IssuanceController.sol";
 import {CommunityTreasury} from "../src/CommunityTreasury.sol";
@@ -17,7 +17,7 @@ contract Deploy is Script {
   require(registrar!=address(0)&&emergency!=address(0)&&registrar!=admin&&emergency!=admin&&registrar!=emergency&&founders.length>=3);
   for(uint256 j;j<founders.length;j++){require(founders[j]!=address(0)&&founders[j]!=admin);for(uint256 k;k<j;k++)require(founders[j]!=founders[k]);}
   vm.startBroadcast(key);
-  LoopToken t=new LoopToken(vm.envUint("HARD_CAP"),admin);
+  NuvarethiToken t=new NuvarethiToken(vm.envUint("HARD_CAP"),admin);
   MembershipRegistry r=new MembershipRegistry(admin);
   r.setRegistrar(admin,true);for(uint256 j;j<founders.length;j++)r.approveMember(founders[j]);r.setRegistrar(admin,false);r.setRegistrar(registrar,true);
   MemberGovernor g=new MemberGovernor(r,7 days,2 days,2000,3);

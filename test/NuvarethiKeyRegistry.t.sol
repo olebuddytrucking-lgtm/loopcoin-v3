@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
-import {LoopKeyRegistry as R} from "../src/loopkey/LoopKeyRegistry.sol";
-contract LoopKeyRegistryTest is Test {
+import {NuvarethiKeyRegistry as R} from "../src/nuvarethikey/NuvarethiKeyRegistry.sol";
+contract NuvarethiKeyRegistryTest is Test {
     R reg;
     address constant A=address(0xA);
     address constant B=address(0xB);

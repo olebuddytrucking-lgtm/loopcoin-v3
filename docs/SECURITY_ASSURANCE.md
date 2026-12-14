@@ -1,6 +1,6 @@
-# LoopShield security assurance program
+# NuvarethiShield security assurance program
 Status: proposed requirements, not certification. No real funds until independent review.
-Scope: LoopCoin only; authorized isolated local/testnet systems, synthetic identities and funds.
+Scope: Nuvarethi only; authorized isolated local/testnet systems, synthetic identities and funds.
 References: OWASP SCSVS/SCSTG; ECB TIBER-EU (inspiration, not regulatory compliance); NIST SSDF.
 ## Mandatory gates
 - Every change: compile, unit and integration tests, fuzz and invariant tests; review dependency changes and privileged paths.
@@ -24,4 +24,4 @@ At least 10,000 fuzz cases per critical property in deep campaigns, 1,000 statef
 ## Evidence
 Record commit, tool versions, seed, test results, coverage, findings, remediation and residual risk. Never claim audit completion from CI.
 ## Wallet architecture
-Use independently reviewed account abstraction infrastructure, not custom cryptography. LoopVault, LoopRescue, LoopLock and LoopGuard remain unimplemented. AI is advisory only and never holds signing credentials. No guarantee of reversibility, insurance or absolute safety.
+Use independently reviewed account abstraction infrastructure, not custom cryptography. NuvarethiVault, NuvarethiRescue, NuvarethiLock and NuvarethiGuard remain unimplemented. AI is advisory only and never holds signing credentials. No guarantee of reversibility, insurance or absolute safety.

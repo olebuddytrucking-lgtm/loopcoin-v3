@@ -1,12 +1,12 @@
 # Nuvarethi v3 — development status
 
-## Verified baseline — December 14, 2026
+## Earlier verified baseline — December 14, 2026
 
 Development commit: c4afc0c28980bd27c5be9c489771c6637c3b1c6f.
 
 - [Solidity verification (push)](https://github.com/olebuddytrucking-lgtm/nuvarethi-v3/actions/runs/49300404645): success.
 - [Solidity verification (pull request)](https://github.com/olebuddytrucking-lgtm/nuvarethi-v3/actions/runs/49300413122): success.
-- [IronLoop deep security](https://github.com/olebuddytrucking-lgtm/nuvarethi-v3/actions/runs/49300413103): success.
+- [Deep security, before the IronNuvarethi rename](https://github.com/olebuddytrucking-lgtm/nuvarethi-v3/actions/runs/49300413103): success.
 
 These results are historical evidence for that commit, not an independent audit or guarantee of safety.
 
@@ -16,7 +16,7 @@ The development branch contains website/index.html and website/app.html. The lat
 
 ## Remaining gates
 
-Gate 6D and Gate 6E remain pending per README. Independent audit, legal review, domain, trademark and proposed NUVA ticker clearance, official email and social accounts remain outstanding. Do not accept deposits, sell tokens, connect real wallets or deploy real-value currency. Internal contract identifiers are unchanged.
+Gates 6D (delayed vault unlock), 6E (protected withdrawal execution) and 6F (cross-chain replay) are implemented on this branch: 190 passing tests, and a local deep campaign of 2,560,000 invariant calls with 0 reverts across seeds 0x1234, 0x5678, 0x9abc and 0xdef0. GitHub Actions results for the current head are the authoritative CI record. Independent audit, legal review, domain, trademark and proposed NUVA ticker clearance, official email and social accounts remain outstanding. Do not accept deposits, sell tokens, connect real wallets or deploy real-value currency.
 
 ## Historical context
 

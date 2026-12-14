@@ -3,15 +3,15 @@ pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
-import {LoopToken} from "../src/LoopToken.sol";
-import {LoopVaultV2} from "../src/LoopVaultV2.sol";
-import {LoopLimit} from "../src/LoopLimit.sol";
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
+import {NuvarethiVaultV2} from "../src/NuvarethiVaultV2.sol";
+import {NuvarethiLimit} from "../src/NuvarethiLimit.sol";
 
 /// Synthetic funds only. A passing characterization test is not a fix.
-contract LoopShieldRegressionTest is Test {
-    LoopToken internal token;
-    LoopVaultV2 internal vault;
-    LoopLimit internal spending;
+contract NuvarethiShieldRegressionTest is Test {
+    NuvarethiToken internal token;
+    NuvarethiVaultV2 internal vault;
+    NuvarethiLimit internal spending;
     address internal constant A = address(0xA1);
     address internal constant B = address(0xB2);
     address internal constant C = address(0xC3);
@@ -20,10 +20,10 @@ contract LoopShieldRegressionTest is Test {
     address internal constant REPLACEMENT = address(0xF6);
 
     function setUp() public {
-        token = new LoopToken(1000 ether, address(this));
+        token = new NuvarethiToken(1000 ether, address(this));
         token.sealIssuer(address(this));
-        vault = new LoopVaultV2(token, [A, B, C]);
-        spending = new LoopLimit(token, EVERYDAY, 5 ether, 10 ether);
+        vault = new NuvarethiVaultV2(token, [A, B, C]);
+        spending = new NuvarethiLimit(token, EVERYDAY, 5 ether, 10 ether);
         token.mint(address(vault), 100 ether);
         token.mint(address(spending), 20 ether);
     }
@@ -133,7 +133,7 @@ contract LoopShieldRegressionTest is Test {
     }
 
     function test_RevertWhen_RoutinePaymentFails() public {
-        LoopLimit empty = new LoopLimit(token, EVERYDAY, 5 ether, 10 ether);
+        NuvarethiLimit empty = new NuvarethiLimit(token, EVERYDAY, 5 ether, 10 ether);
         vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector, address(empty), uint256(0), uint256(1 ether)));
         vm.prank(EVERYDAY);
         empty.pay(RECIPIENT, 1 ether);
@@ -144,7 +144,7 @@ contract LoopShieldRegressionTest is Test {
     }
 
     function test_PaymentSucceedsAfterFunding() public {
-        LoopLimit limit = new LoopLimit(token, EVERYDAY, 5 ether, 10 ether);
+        NuvarethiLimit limit = new NuvarethiLimit(token, EVERYDAY, 5 ether, 10 ether);
         token.mint(address(limit), 1 ether);
         vm.prank(EVERYDAY);
         limit.pay(RECIPIENT, 1 ether);

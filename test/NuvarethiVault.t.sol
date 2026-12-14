@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
-import {LoopToken} from "../src/LoopToken.sol";
-import {LoopVault} from "../src/LoopVault.sol";
-contract LoopVaultTest is Test {
- LoopToken t; LoopVault v;
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
+import {NuvarethiVault} from "../src/NuvarethiVault.sol";
+contract NuvarethiVaultTest is Test {
+ NuvarethiToken t; NuvarethiVault v;
  address owner=address(0xA11CE);address approver=address(0xB0B);address thief=address(0xBAD);
- function setUp() public {t=new LoopToken(1000 ether,address(this));t.sealIssuer(address(this));v=new LoopVault(t,owner,approver);t.mint(address(v),100 ether);}
+ function setUp() public {t=new NuvarethiToken(1000 ether,address(this));t.sealIssuer(address(this));v=new NuvarethiVault(t,owner,approver);t.mint(address(v),100 ether);}
  function request() internal returns(uint256){vm.prank(owner);return v.request(thief,10 ether);}
  function approve(uint256 id) internal {vm.prank(approver);v.approve(id);}
  function testOwnerAloneCannotSteal() public {uint256 id=request();vm.expectRevert();vm.prank(owner);v.approve(id);vm.warp(block.timestamp+10 days);vm.expectRevert();v.execute(id);}

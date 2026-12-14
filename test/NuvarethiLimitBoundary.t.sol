@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
-import {LoopToken} from "../src/LoopToken.sol";
-import {LoopLimit} from "../src/LoopLimit.sol";
-import {LoopVaultV3} from "../src/LoopVaultV3.sol";
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
+import {NuvarethiLimit} from "../src/NuvarethiLimit.sol";
+import {NuvarethiVaultV3} from "../src/NuvarethiVaultV3.sol";
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
-contract LoopLimitBoundarySuite is Test {
-    LoopToken token;
-    LoopLimit limit;
-    LoopVaultV3 vault;
+contract NuvarethiLimitBoundarySuite is Test {
+    NuvarethiToken token;
+    NuvarethiLimit limit;
+    NuvarethiVaultV3 vault;
     address constant OWNER=address(0xE11);
     address constant A=address(0xA1);
     address constant B=address(0xB2);
@@ -19,10 +19,10 @@ contract LoopLimitBoundarySuite is Test {
     address constant R2=address(0xB202);
     address constant R3=address(0xC303);
     function setUp() public {
-        token=new LoopToken(1000 ether,address(this));
+        token=new NuvarethiToken(1000 ether,address(this));
         token.sealIssuer(address(this));
-        limit=new LoopLimit(token,OWNER,5 ether,10 ether);
-        vault=new LoopVaultV3(token,[A,B,C]);
+        limit=new NuvarethiLimit(token,OWNER,5 ether,10 ether);
+        vault=new NuvarethiVaultV3(token,[A,B,C]);
         token.mint(address(limit),100 ether);
         token.mint(address(vault),100 ether);
     }
@@ -114,7 +114,7 @@ contract LoopLimitBoundarySuite is Test {
         assertEq(token.balanceOf(address(limit)),98 ether);
     }
     function test_InsufficientBalanceRollsBackResetAndAccounting() public {
-        LoopLimit small=new LoopLimit(token,OWNER,5 ether,10 ether);
+        NuvarethiLimit small=new NuvarethiLimit(token,OWNER,5 ether,10 ether);
         token.mint(address(small),2 ether);
         vm.prank(OWNER);small.pay(R1,1 ether);
         uint256 last=small.lastPayment();

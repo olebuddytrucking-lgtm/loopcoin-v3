@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
-import {LoopKeyPolicy as P} from "../src/loopkey/LoopKeyPolicy.sol";
-import {LoopKeyRegistry as R} from "../src/loopkey/LoopKeyRegistry.sol";
-import {LoopVaultV3 as V} from "../src/LoopVaultV3.sol";
-import {LoopLimit as L} from "../src/LoopLimit.sol";
-import {LoopToken} from "../src/LoopToken.sol";
-contract LoopKeyPolicyTest is Test {
+import {NuvarethiKeyPolicy as P} from "../src/nuvarethikey/NuvarethiKeyPolicy.sol";
+import {NuvarethiKeyRegistry as R} from "../src/nuvarethikey/NuvarethiKeyRegistry.sol";
+import {NuvarethiVaultV3 as V} from "../src/NuvarethiVaultV3.sol";
+import {NuvarethiLimit as L} from "../src/NuvarethiLimit.sol";
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
+contract NuvarethiKeyPolicyTest is Test {
  P p; R r; V v; L l;
  address constant A=address(0xA); address constant B=address(0xB); address constant C=address(0xC); address constant D=address(0xD);
  function setUp() public {
-  LoopToken t=new LoopToken(1000 ether,address(this));
+  NuvarethiToken t=new NuvarethiToken(1000 ether,address(this));
   v=new V(t,[A,B,C]); l=new L(t,A,5 ether,10 ether);r=new R();p=new P(l,v,r);
   vm.prank(A);r.registerCredential(bytes32(uint256(1)),0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296,0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5);
  }

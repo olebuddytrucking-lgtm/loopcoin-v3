@@ -3,9 +3,9 @@ pragma solidity ^0.8.24;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
-/// Experimental LOOP-only vault. No arbitrary calls or upgrade authority.
+/// Experimental NUVA-only vault. No arbitrary calls or upgrade authority.
 /// Two compromised signers can steal after delay; one malicious signer can veto indefinitely.
-contract LoopVaultV2 is ReentrancyGuard {
+contract NuvarethiVaultV2 is ReentrancyGuard {
  using SafeERC20 for IERC20;
  enum Kind { Withdrawal, Rotation, Unlock }
  struct Operation { Kind kind; address target; address replacement; uint256 amount; uint256 generation; uint256 ready; uint8 votes; bool closed; }

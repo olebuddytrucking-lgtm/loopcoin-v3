@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
-import {LoopKeyP256} from "./LoopKeyP256.sol";
+import {NuvarethiKeyP256} from "./NuvarethiKeyP256.sol";
 /// @notice Account-scoped storage primitive; account must authenticate its own calls.
-contract LoopKeyRegistry {
+contract NuvarethiKeyRegistry {
     struct CredentialRecord {bool exists; bool active; uint256 qx; uint256 qy;}
     error InvalidCredentialId();
     error InvalidPublicKey();
@@ -24,7 +24,7 @@ contract LoopKeyRegistry {
     mapping(address=>uint256) public nonces;
     function validate(bytes32 id,uint256 x,uint256 y) private view returns(bytes32 h) {
         if(id==0) revert InvalidCredentialId();
-        if(!LoopKeyP256.isValidPublicKey(x,y)) revert InvalidPublicKey();
+        if(!NuvarethiKeyP256.isValidPublicKey(x,y)) revert InvalidPublicKey();
         if(credentials[msg.sender][id].exists) revert CredentialAlreadyExists();
         h=keccak256(abi.encode(x,y));
         if(usedKeys[msg.sender][h]) revert DuplicatePublicKey(x,y);

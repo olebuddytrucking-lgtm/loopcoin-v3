@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
-import {LoopToken} from "../src/LoopToken.sol";
-import {LoopVaultV3} from "../src/LoopVaultV3.sol";
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
+import {NuvarethiVaultV3} from "../src/NuvarethiVaultV3.sol";
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
-contract LoopRescueV3Test is Test {
-    LoopToken token;
-    LoopVaultV3 vault;
+contract NuvarethiRescueV3Test is Test {
+    NuvarethiToken token;
+    NuvarethiVaultV3 vault;
     address constant A = address(0xA1);
     address constant B = address(0xB2);
     address constant C = address(0xC3);
     address constant D = address(0xD4);
     address constant R = address(0xBEEF);
     function setUp() public {
-        token = new LoopToken(1000 ether,address(this));
+        token = new NuvarethiToken(1000 ether,address(this));
         token.sealIssuer(address(this));
-        vault = new LoopVaultV3(token,[A,B,C]);
+        vault = new NuvarethiVaultV3(token,[A,B,C]);
         token.mint(address(vault),100 ether);
     }
     function withdrawal(uint256 amount) internal returns(uint256) {
@@ -37,13 +37,13 @@ contract LoopRescueV3Test is Test {
     function test_HoldoutCannotVetoRotation() public {
         uint256 id = rotation(); pair(id);
         vm.prank(C); vault.voteCancel(id);
-        vm.expectRevert(LoopVaultV3.DuplicateVote.selector);
+        vm.expectRevert(NuvarethiVaultV3.DuplicateVote.selector);
         vm.prank(C); vault.voteCancel(id);
         vm.prank(C); vault.lock();
         vm.warp(ready(id)); vault.execute(id);
         assertFalse(vault.isSigner(C)); assertTrue(vault.isSigner(D));
         assertTrue(vault.locked()); assertEq(vault.generation(),2);
-        vm.expectRevert(LoopVaultV3.NotSigner.selector);
+        vm.expectRevert(NuvarethiVaultV3.NotSigner.selector);
         vm.prank(C); vault.proposeUnlock();
         vm.prank(A); uint256 u = vault.proposeUnlock(); pair(u);
         vm.warp(ready(u)); vault.execute(u); assertFalse(vault.locked());
@@ -54,7 +54,7 @@ contract LoopRescueV3Test is Test {
         (bool canceled,) = flags(id); assertFalse(canceled);
         vm.prank(B); vault.voteCancel(id);
         (canceled,) = flags(id); assertTrue(canceled);
-        vm.warp(ready(id)); vm.expectRevert(LoopVaultV3.Closed.selector); vault.execute(id);
+        vm.warp(ready(id)); vm.expectRevert(NuvarethiVaultV3.Closed.selector); vault.execute(id);
         assertEq(token.balanceOf(address(vault)),100 ether);
     }
     function test_QuorumAnchorsDeadlineDespiteSpam() public {
@@ -66,27 +66,27 @@ contract LoopRescueV3Test is Test {
         assertEq(deadline,vm.getBlockTimestamp()+2 days);
         for(uint256 i;i<10;i++){vm.prank(C);vault.proposeWithdrawal(R,1);}
         vm.prank(C); vault.approve(id); assertEq(ready(id),deadline);
-        vm.warp(deadline-1); vm.expectRevert(LoopVaultV3.TooEarly.selector); vault.execute(id);
+        vm.warp(deadline-1); vm.expectRevert(NuvarethiVaultV3.TooEarly.selector); vault.execute(id);
         vm.warp(deadline); vault.execute(id);
         assertEq(token.balanceOf(R),10 ether);
-        vm.expectRevert(LoopVaultV3.Closed.selector); vault.execute(id);
+        vm.expectRevert(NuvarethiVaultV3.Closed.selector); vault.execute(id);
     }
     function test_StaleWithdrawalAndRotation() public {
         uint256 w = withdrawal(10 ether); pair(w);
         uint256 r = rotation(); pair(r);
         uint256 stale = rotation(); pair(stale);
         vm.warp(ready(r)); vault.execute(r);
-        vm.expectRevert(LoopVaultV3.Stale.selector); vault.execute(w);
-        vm.expectRevert(LoopVaultV3.Stale.selector); vault.execute(stale);
+        vm.expectRevert(NuvarethiVaultV3.Stale.selector); vault.execute(w);
+        vm.expectRevert(NuvarethiVaultV3.Stale.selector); vault.execute(stale);
         assertEq(token.balanceOf(R),0);
     }
     function test_ExpiryBeforeAndAfterQuorum() public {
         uint256 id = withdrawal(10 ether);
         vm.warp(vm.getBlockTimestamp()+7 days+1);
-        vm.expectRevert(LoopVaultV3.Expired.selector); vm.prank(A); vault.approve(id);
+        vm.expectRevert(NuvarethiVaultV3.Expired.selector); vm.prank(A); vault.approve(id);
         uint256 r = rotation(); pair(r);
         vm.warp(ready(r)+7 days+1);
-        vm.expectRevert(LoopVaultV3.Expired.selector); vault.execute(r);
+        vm.expectRevert(NuvarethiVaultV3.Expired.selector); vault.execute(r);
         uint256 fresh = rotation(); pair(fresh);
         vm.warp(ready(fresh)); vault.execute(fresh);
         assertTrue(vault.isSigner(D));
@@ -103,26 +103,26 @@ contract LoopRescueV3Test is Test {
     function test_LockInvalidatesWithdrawalAndUnlockRequiresQuorum() public {
         uint256 id = withdrawal(10 ether); pair(id);
         vm.prank(C); vault.lock();
-        vm.expectRevert(LoopVaultV3.Stale.selector); vault.execute(id);
+        vm.expectRevert(NuvarethiVaultV3.Stale.selector); vault.execute(id);
         vm.prank(A); uint256 u = vault.proposeUnlock();
         vm.prank(A); vault.approve(u);
-        vm.expectRevert(LoopVaultV3.NoQuorum.selector); vault.execute(u);
+        vm.expectRevert(NuvarethiVaultV3.NoQuorum.selector); vault.execute(u);
         vm.prank(B); vault.approve(u);
-        vm.expectRevert(LoopVaultV3.TooEarly.selector); vault.execute(u);
+        vm.expectRevert(NuvarethiVaultV3.TooEarly.selector); vault.execute(u);
         vm.warp(ready(u)); vault.execute(u);
         assertFalse(vault.locked());
-        vm.expectRevert(LoopVaultV3.Stale.selector); vault.execute(id);
+        vm.expectRevert(NuvarethiVaultV3.Stale.selector); vault.execute(id);
     }
     function test_UnauthorizedAndSingleSignerCannotEscalate() public {
-        vm.expectRevert(LoopVaultV3.NotSigner.selector); vault.proposeRotation(C,D);
+        vm.expectRevert(NuvarethiVaultV3.NotSigner.selector); vault.proposeRotation(C,D);
         uint256 id = rotation(); vm.prank(A); vault.approve(id);
-        vm.expectRevert(LoopVaultV3.NoQuorum.selector); vault.execute(id);
+        vm.expectRevert(NuvarethiVaultV3.NoQuorum.selector); vault.execute(id);
         assertTrue(vault.isSigner(C)); assertFalse(vault.isSigner(D));
         assertEq(vault.generation(),1);
     }
     function test_InvalidSignerSet() public {
-        vm.expectRevert(LoopVaultV3.InvalidSignerSet.selector); new LoopVaultV3(token,[A,A,C]);
-        vm.expectRevert(LoopVaultV3.InvalidSignerSet.selector); new LoopVaultV3(token,[A,address(0),C]);
+        vm.expectRevert(NuvarethiVaultV3.InvalidSignerSet.selector); new NuvarethiVaultV3(token,[A,A,C]);
+        vm.expectRevert(NuvarethiVaultV3.InvalidSignerSet.selector); new NuvarethiVaultV3(token,[A,address(0),C]);
     }
     function test_ApprovalAtExactSevenDays() public {
         uint256 id = withdrawal(20 ether);
@@ -131,14 +131,14 @@ contract LoopRescueV3Test is Test {
         uint256 deadline = ready(id);
         assertEq(deadline,vm.getBlockTimestamp()+2 days);
         vm.warp(deadline-1);
-        vm.expectRevert(LoopVaultV3.TooEarly.selector); vault.execute(id);
+        vm.expectRevert(NuvarethiVaultV3.TooEarly.selector); vault.execute(id);
         vm.warp(deadline); vault.execute(id);
         assertEq(token.balanceOf(R),20 ether);
     }
     function test_ApprovalAfterSevenDaysRejected() public {
         uint256 id = withdrawal(20 ether);
         vm.warp(vm.getBlockTimestamp()+7 days+1);
-        vm.expectRevert(LoopVaultV3.Expired.selector);
+        vm.expectRevert(NuvarethiVaultV3.Expired.selector);
         vm.prank(A); vault.approve(id);
         assertFalse(vault.approved(id,A));
         assertEq(ready(id),0);
@@ -146,11 +146,11 @@ contract LoopRescueV3Test is Test {
     function test_OutsiderCannotExecuteEarly() public {
         uint256 id = withdrawal(15 ether);
         vm.prank(A); vault.approve(id);
-        vm.expectRevert(LoopVaultV3.NoQuorum.selector);
+        vm.expectRevert(NuvarethiVaultV3.NoQuorum.selector);
         vm.prank(R); vault.execute(id);
         vm.prank(B); vault.approve(id);
         vm.warp(ready(id)-1);
-        vm.expectRevert(LoopVaultV3.TooEarly.selector);
+        vm.expectRevert(NuvarethiVaultV3.TooEarly.selector);
         vm.prank(R); vault.execute(id);
         assertEq(token.balanceOf(R),0);
         (,bool executed) = flags(id); assertFalse(executed);

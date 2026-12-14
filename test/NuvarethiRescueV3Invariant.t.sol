@@ -2,13 +2,13 @@
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {StdInvariant} from "forge-std/StdInvariant.sol";
-import {LoopToken} from "../src/LoopToken.sol";
-import {LoopVaultV3} from "../src/LoopVaultV3.sol";
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
+import {NuvarethiVaultV3} from "../src/NuvarethiVaultV3.sol";
 import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
 
-contract LoopRescueV3Handler is Test {
-    LoopToken public token;
-    LoopVaultV3 public vault;
+contract NuvarethiRescueV3Handler is Test {
+    NuvarethiToken public token;
+    NuvarethiVaultV3 public vault;
     address[3] public actors = [address(0xA1),address(0xB2),address(0xC3)];
     address constant R = address(0xBEEF);
     uint256 public gen = 1;
@@ -32,8 +32,8 @@ contract LoopRescueV3Handler is Test {
     mapping(uint256=>mapping(address=>bool)) internal votes;
     mapping(uint256=>mapping(address=>bool)) internal cancels;
     constructor() {
-        token = new LoopToken(2000 ether,address(this));
-        vault = new LoopVaultV3(token,actors);
+        token = new NuvarethiToken(2000 ether,address(this));
+        vault = new NuvarethiVaultV3(token,actors);
     }
     function initialize() external {
         token.sealIssuer(address(this));
@@ -56,16 +56,16 @@ contract LoopRescueV3Handler is Test {
         _propose(k,actor,k==0?bound(amount,1 ether,25 ether):0);
     }
     function _error(Op storage o) internal view returns(bytes4) {
-        if(o.canceled||o.executed) return LoopVaultV3.Closed.selector;
-        if(o.generation!=gen||(o.kind!=1&&o.ep!=epoch)) return LoopVaultV3.Stale.selector;
-        if(vm.getBlockTimestamp()>(o.ready==0?o.created+7 days:o.ready+7 days)) return LoopVaultV3.Expired.selector;
+        if(o.canceled||o.executed) return NuvarethiVaultV3.Closed.selector;
+        if(o.generation!=gen||(o.kind!=1&&o.ep!=epoch)) return NuvarethiVaultV3.Stale.selector;
+        if(vm.getBlockTimestamp()>(o.ready==0?o.created+7 days:o.ready+7 days)) return NuvarethiVaultV3.Expired.selector;
         return bytes4(0);
     }
     function _vote(uint256 id,uint256 actor,bool cancel) internal {
         Op storage o=ops[id];
         address a=actors[actor%3];
         bytes4 err=_error(o);
-        if(err==0&&(cancel?cancels[id][a]:votes[id][a])) err=LoopVaultV3.DuplicateVote.selector;
+        if(err==0&&(cancel?cancels[id][a]:votes[id][a])) err=NuvarethiVaultV3.DuplicateVote.selector;
         if(err!=0) vm.expectRevert(err);
         vm.prank(a);
         if(cancel) vault.voteCancel(id); else vault.approve(id);
@@ -84,15 +84,15 @@ contract LoopRescueV3Handler is Test {
     function _execute(uint256 id) internal {
         Op storage o=ops[id];
         bytes4 err=_error(o);
-        if(err==0&&o.votes<2) err=LoopVaultV3.NoQuorum.selector;
-        if(err==0&&vm.getBlockTimestamp()<o.ready) err=LoopVaultV3.TooEarly.selector;
-        if(err==0&&o.kind==0&&locked) err=LoopVaultV3.Locked.selector;
+        if(err==0&&o.votes<2) err=NuvarethiVaultV3.NoQuorum.selector;
+        if(err==0&&vm.getBlockTimestamp()<o.ready) err=NuvarethiVaultV3.TooEarly.selector;
+        if(err==0&&o.kind==0&&locked) err=NuvarethiVaultV3.Locked.selector;
         bool insufficient=err==0&&o.kind==0&&o.amount>1000 ether-paid;
         if(insufficient) vm.expectRevert(abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector,address(vault),1000 ether-paid,o.amount));
         else if(err!=0) vm.expectRevert(err);
         vm.prank(R);vault.execute(id);
-        if(err==LoopVaultV3.Stale.selector) staleRejects++;
-        if(err==LoopVaultV3.Expired.selector) expiredRejects++;
+        if(err==NuvarethiVaultV3.Stale.selector) staleRejects++;
+        if(err==NuvarethiVaultV3.Expired.selector) expiredRejects++;
         if(err!=0||insufficient) return;
         o.executed=true;
         if(o.kind==0){paid+=o.amount;withdrawals++;}
@@ -171,7 +171,7 @@ contract LoopRescueV3Handler is Test {
         for(uint256 i;i<3;i++)assertEq(vault.signers(i),actors[i]);
         for(uint256 id=1;id<=count;id++){
             Op storage o=ops[id];
-            (LoopVaultV3.Kind k,address t,address r,uint256 a,uint256 g,uint256 e,uint256 c,uint256 ready,uint8 v,uint8 cv,bool canceled,bool executed)=vault.operations(id);
+            (NuvarethiVaultV3.Kind k,address t,address r,uint256 a,uint256 g,uint256 e,uint256 c,uint256 ready,uint8 v,uint8 cv,bool canceled,bool executed)=vault.operations(id);
             assertEq(uint256(k),o.kind);assertEq(t,o.target);assertEq(r,o.replacement);
             assertEq(a,o.amount);assertEq(g,o.generation);assertEq(e,o.ep);
             assertEq(c,o.created);assertEq(ready,o.ready);assertEq(v,o.votes);assertEq(cv,o.cancels);
@@ -179,10 +179,10 @@ contract LoopRescueV3Handler is Test {
         }
     }
 }
-contract LoopRescueV3Invariant is StdInvariant,Test {
-    LoopRescueV3Handler internal handler;
+contract NuvarethiRescueV3Invariant is StdInvariant,Test {
+    NuvarethiRescueV3Handler internal handler;
     function setUp() public {
-        handler=new LoopRescueV3Handler();handler.initialize();
+        handler=new NuvarethiRescueV3Handler();handler.initialize();
         bytes4[] memory s=new bytes4[](8);
         s[0]=handler.propose.selector;s[1]=handler.vote.selector;s[2]=handler.execute.selector;
         s[3]=handler.lock.selector;s[4]=handler.advance.selector;s[5]=handler.boundary.selector;s[6]=handler.lifecycle.selector;

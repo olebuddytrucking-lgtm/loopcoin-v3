@@ -2,14 +2,14 @@
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {StdInvariant} from "forge-std/StdInvariant.sol";
-import {LoopToken} from "../src/LoopToken.sol";
-import {LoopVaultV2} from "../src/LoopVaultV2.sol";
-import {LoopLimit} from "../src/LoopLimit.sol";
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
+import {NuvarethiVaultV2} from "../src/NuvarethiVaultV2.sol";
+import {NuvarethiLimit} from "../src/NuvarethiLimit.sol";
 
-contract LoopShieldHandler is Test {
-    LoopToken public token;
-    LoopVaultV2 public vault;
-    LoopLimit public limit;
+contract NuvarethiShieldHandler is Test {
+    NuvarethiToken public token;
+    NuvarethiVaultV2 public vault;
+    NuvarethiLimit public limit;
     address constant OWNER = address(0xE11);
     address constant RECIPIENT = address(0xBEEF);
     address[3] public actors = [address(0xA1), address(0xA2), address(0xA3)];
@@ -34,10 +34,10 @@ contract LoopShieldHandler is Test {
     mapping(uint256 => mapping(address => bool)) public voted;
 
     constructor() {
-        token = new LoopToken(10000 ether, address(this));
+        token = new NuvarethiToken(10000 ether, address(this));
         // Issuer sealing requires deployed code; initialization occurs after construction.
-        vault = new LoopVaultV2(token, actors);
-        limit = new LoopLimit(token, OWNER, 5 ether, 10 ether);
+        vault = new NuvarethiVaultV2(token, actors);
+        limit = new NuvarethiLimit(token, OWNER, 5 ether, 10 ether);
     }
     function initialize() external {
         require(!token.issuerSealed());
@@ -159,7 +159,7 @@ contract LoopShieldHandler is Test {
         for (uint256 i; i < 3; i++) assertEq(vault.signers(i), actors[i]);
         for (uint256 id = 1; id <= count; id++) {
             Model storage m = model[id];
-            (LoopVaultV2.Kind k,address t,address r,uint256 a,uint256 g,uint256 ready,uint8 votes,bool closed) = vault.operations(id);
+            (NuvarethiVaultV2.Kind k,address t,address r,uint256 a,uint256 g,uint256 ready,uint8 votes,bool closed) = vault.operations(id);
             assertEq(uint256(k), m.kind);
             assertEq(t, m.target);
             assertEq(r, m.replacement);
@@ -171,10 +171,10 @@ contract LoopShieldHandler is Test {
         }
     }
 }
-contract LoopShieldInvariant is StdInvariant, Test {
-    LoopShieldHandler internal handler;
+contract NuvarethiShieldInvariant is StdInvariant, Test {
+    NuvarethiShieldHandler internal handler;
     function setUp() public {
-        handler = new LoopShieldHandler();
+        handler = new NuvarethiShieldHandler();
         handler.initialize();
         bytes4[] memory selectors = new bytes4[](9);
         selectors[0] = handler.propose.selector;

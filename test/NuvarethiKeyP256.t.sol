@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
-import {P256} from "../lib/loopkey-crypto/contracts/utils/cryptography/P256.sol";
+import {P256} from "../lib/nuvarethikey-crypto/contracts/utils/cryptography/P256.sol";
 import {WebAuthnVectors as V} from "./helpers/WebAuthnVectors.sol";
-contract LoopKeyP256Test is Test {
+contract NuvarethiKeyP256Test is Test {
     function digest(V.Fixture memory f) internal pure returns(bytes32) {
         return sha256(abi.encodePacked(f.authenticatorData,sha256(bytes(f.clientDataJSON))));
     }

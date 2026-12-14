@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
-import {LoopToken} from "./LoopToken.sol";
+import {NuvarethiToken} from "./NuvarethiToken.sol";
 contract IssuanceController is AccessControl {
     bytes32 public constant GOVERNANCE_ROLE = keccak256("GOVERNANCE_ROLE");
     bytes32 public constant EMERGENCY_ROLE = keccak256("EMERGENCY_ROLE");
-    LoopToken public immutable token;
+    NuvarethiToken public immutable token;
     address public immutable treasury;
     uint256 public immutable epochStart;
     uint256 public annualIssuanceLimit;
@@ -15,7 +15,7 @@ contract IssuanceController is AccessControl {
     event IssuanceExecuted(bytes32 indexed id, uint256 amount, uint256 epoch);
     event LimitChanged(uint256 limit);
     event PauseChanged(bool paused);
-    constructor(LoopToken t, address treasury_, uint256 limit, address admin) {
+    constructor(NuvarethiToken t, address treasury_, uint256 limit, address admin) {
         require(address(t) != address(0) && treasury_ != address(0) && admin != address(0) && limit <= t.cap());
         token=t; treasury=treasury_; annualIssuanceLimit=limit; epochStart=block.timestamp;
         _grantRole(DEFAULT_ADMIN_ROLE, admin);

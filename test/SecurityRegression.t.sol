@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
-import {LoopToken} from "../src/LoopToken.sol";
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
 import {MembershipRegistry} from "../src/MembershipRegistry.sol";
 import {IssuanceController} from "../src/IssuanceController.sol";
 import {CommunityTreasury} from "../src/CommunityTreasury.sol";
 import {MemberGovernor} from "../src/MemberGovernor.sol";
 contract SecurityRegression is Test {
-    LoopToken t; MembershipRegistry r; IssuanceController i; CommunityTreasury tr; MemberGovernor g;
+    NuvarethiToken t; MembershipRegistry r; IssuanceController i; CommunityTreasury tr; MemberGovernor g;
     address alice=address(0xA11CE); address bob=address(0xB0B); address outsider=address(0xBAD);
     function setUp() public {
-        t=new LoopToken(1000 ether,address(this));
+        t=new NuvarethiToken(1000 ether,address(this));
         r=new MembershipRegistry(address(this));r.setRegistrar(address(this),true);
         r.approveMember(alice);r.approveMember(bob);vm.roll(block.number+1);
         tr=new CommunityTreasury(t,address(this));i=new IssuanceController(t,address(tr),100 ether,address(this));

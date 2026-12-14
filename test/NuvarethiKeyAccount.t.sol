@@ -1,33 +1,33 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
-import {LoopKeyAccount as A} from "../src/loopkey/LoopKeyAccount.sol";
-import {LoopKeyRegistry as R} from "../src/loopkey/LoopKeyRegistry.sol";
-import {LoopKeyPolicy as P} from "../src/loopkey/LoopKeyPolicy.sol";
-import {LoopKeyVerifier as W} from "../src/loopkey/LoopKeyVerifier.sol";
-import {LoopToken} from "../src/LoopToken.sol";
-import {LoopLimit as L} from "../src/LoopLimit.sol";
-import {LoopVaultV3 as V} from "../src/LoopVaultV3.sol";
-import {Base64} from "../lib/loopkey-crypto/contracts/utils/Base64.sol";
-contract LoopKeyAccountTest is Test {
- R r; P p; A a; L l; V v; LoopToken t;
+import {NuvarethiKeyAccount as A} from "../src/nuvarethikey/NuvarethiKeyAccount.sol";
+import {NuvarethiKeyRegistry as R} from "../src/nuvarethikey/NuvarethiKeyRegistry.sol";
+import {NuvarethiKeyPolicy as P} from "../src/nuvarethikey/NuvarethiKeyPolicy.sol";
+import {NuvarethiKeyVerifier as W} from "../src/nuvarethikey/NuvarethiKeyVerifier.sol";
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
+import {NuvarethiLimit as L} from "../src/NuvarethiLimit.sol";
+import {NuvarethiVaultV3 as V} from "../src/NuvarethiVaultV3.sol";
+import {Base64} from "../lib/nuvarethikey-crypto/contracts/utils/Base64.sol";
+contract NuvarethiKeyAccountTest is Test {
+ R r; P p; A a; L l; V v; NuvarethiToken t;
  A.Enrollment e;
  address constant INIT=address(0x1001); address constant B=address(0x2002); address constant C=address(0x3003);
  bytes32 constant ID=bytes32(uint256(1));
  uint256 constant N=0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551;
  function setUp() public {deploy(true);}
  function deploy(bool authorized) internal {
-  r=new R();t=new LoopToken(1000 ether,address(this));t.sealIssuer(address(this));
+  r=new R();t=new NuvarethiToken(1000 ether,address(this));t.sealIssuer(address(this));
   address predicted=vm.computeCreateAddress(address(this),vm.getNonce(address(this))+3);
   l=new L(t,authorized?predicted:INIT,5 ether,10 ether);
   v=new V(t,[authorized?predicted:INIT,B,C]);p=new P(l,v,r);
   e=A.Enrollment(INIT,ID,0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296,0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5,1,block.timestamp+10 days);
-  a=new A(r,p,"loopcoin.example","https://loopcoin.example",keccak256(abi.encode(e)),predicted);
+  a=new A(r,p,"nuvarethi.example","https://nuvarethi.example",keccak256(abi.encode(e)),predicted);
   assertEq(address(a),predicted);t.mint(address(l),100 ether);t.mint(address(v),100 ether);
  }
  function proof(bytes32 challenge) internal returns(A.Assertion memory q){
-  q.authenticatorData=abi.encodePacked(sha256("loopcoin.example"),bytes1(0x05),uint32(1));
-  q.clientDataJSON=string.concat('{"type":"webauthn.get","challenge":"',Base64.encodeURL(abi.encodePacked(challenge)),'","origin":"https://loopcoin.example","crossOrigin":false}');
+  q.authenticatorData=abi.encodePacked(sha256("nuvarethi.example"),bytes1(0x05),uint32(1));
+  q.clientDataJSON=string.concat('{"type":"webauthn.get","challenge":"',Base64.encodeURL(abi.encodePacked(challenge)),'","origin":"https://nuvarethi.example","crossOrigin":false}');
   (bytes32 rr,bytes32 ss)=vm.signP256(1,sha256(abi.encodePacked(q.authenticatorData,sha256(bytes(q.clientDataJSON)))));
   q.r=uint256(rr);q.s=uint256(ss);
   if(q.s>N/2)q.s=N-q.s;
@@ -60,13 +60,13 @@ contract LoopKeyAccountTest is Test {
  function test_ExpiredIntent() public {enroll();A.Intent memory i=pay(1);A.Assertion memory q=signed(i);vm.warp(i.deadline+1);vm.expectRevert(A.Expired.selector);a.executeWithPasskey(i,q);}
  function test_RotationDuringLock() public {enroll();vm.prank(B);v.lock();A.Intent memory i=intent(address(v),abi.encodeCall(V.proposeRotation,(C,INIT)),true);A.Assertion memory q=signed(i);a.executeWithPasskey(i,q);assertEq(v.nonce(),1);assertTrue(v.locked());assertEq(nonce(),1);}
 
- function fresh(bytes32 commitment) internal returns(A){address predicted=vm.computeCreateAddress(address(this),vm.getNonce(address(this)));return new A(r,p,"loopcoin.example","https://loopcoin.example",commitment,predicted);}
+ function fresh(bytes32 commitment) internal returns(A){address predicted=vm.computeCreateAddress(address(this),vm.getNonce(address(this)));return new A(r,p,"nuvarethi.example","https://nuvarethi.example",commitment,predicted);}
  function test_EnrollmentExactWindow() public {vm.warp(a.enrollmentDeadline());enroll();assertEq(nonce(),0);}
  function test_EnrollmentOwnExpiry() public {e.expiry=block.timestamp+1;a=fresh(keccak256(abi.encode(e)));A.Assertion memory q=proof(a.enrollmentChallenge());vm.warp(e.expiry+1);vm.prank(INIT);vm.expectRevert(A.Expired.selector);a.enrollInitialCredential(e,q);assertFalse(a.initialized());}
- function test_ZeroCommitment() public {address predicted=vm.computeCreateAddress(address(this),vm.getNonce(address(this)));vm.expectRevert(A.InvalidConfiguration.selector);new A(r,p,"loopcoin.example","https://loopcoin.example",0,predicted);}
- function test_RegistryMismatch() public {R other=new R();address predicted=vm.computeCreateAddress(address(this),vm.getNonce(address(this)));vm.expectRevert(A.InvalidConfiguration.selector);new A(other,p,"loopcoin.example","https://loopcoin.example",bytes32(uint256(1)),predicted);}
- function test_PredictionMismatch() public {vm.expectRevert(A.InvalidConfiguration.selector);new A(r,p,"loopcoin.example","https://loopcoin.example",bytes32(uint256(1)),B);}
- function test_ZeroDependency() public {address predicted=vm.computeCreateAddress(address(this),vm.getNonce(address(this)));vm.expectRevert(A.InvalidConfiguration.selector);new A(R(address(0)),p,"loopcoin.example","https://loopcoin.example",bytes32(uint256(1)),predicted);}
+ function test_ZeroCommitment() public {address predicted=vm.computeCreateAddress(address(this),vm.getNonce(address(this)));vm.expectRevert(A.InvalidConfiguration.selector);new A(r,p,"nuvarethi.example","https://nuvarethi.example",0,predicted);}
+ function test_RegistryMismatch() public {R other=new R();address predicted=vm.computeCreateAddress(address(this),vm.getNonce(address(this)));vm.expectRevert(A.InvalidConfiguration.selector);new A(other,p,"nuvarethi.example","https://nuvarethi.example",bytes32(uint256(1)),predicted);}
+ function test_PredictionMismatch() public {vm.expectRevert(A.InvalidConfiguration.selector);new A(r,p,"nuvarethi.example","https://nuvarethi.example",bytes32(uint256(1)),B);}
+ function test_ZeroDependency() public {address predicted=vm.computeCreateAddress(address(this),vm.getNonce(address(this)));vm.expectRevert(A.InvalidConfiguration.selector);new A(R(address(0)),p,"nuvarethi.example","https://nuvarethi.example",bytes32(uint256(1)),predicted);}
  // Impersonation deliberately simulates a future authenticated credential-management path.
  function test_StaleKeyEpochSimulated() public {enroll();A.Intent memory i=pay(1);A.Assertion memory q=signed(i);vm.prank(address(a));r.registerCredential(bytes32(uint256(2)),e.qx,0xb01cbd1c01e58065711814b583f061e9d431cca994cea1313449bf97c840ae0a);vm.expectRevert(P.EpochMismatch.selector);a.executeWithPasskey(i,q);assertEq(nonce(),0);}
  function test_StaleWithdrawalEpoch() public {enroll();A.Intent memory i=intent(address(v),abi.encodeCall(V.proposeWithdrawal,(B,1)),false);A.Assertion memory q=signed(i);vm.prank(B);v.lock();vm.expectRevert(P.EpochMismatch.selector);a.executeWithPasskey(i,q);assertEq(nonce(),0);}

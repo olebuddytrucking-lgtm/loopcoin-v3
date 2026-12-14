@@ -5,7 +5,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 /// Experimental spending account. Owner must be a separately secured account.
 /// No vault withdrawal authority. Fixed owner loss may strand funds.
-contract LoopLimit is ReentrancyGuard {
+contract NuvarethiLimit is ReentrancyGuard {
  using SafeERC20 for IERC20;
  IERC20 public immutable token;
  address public immutable owner;

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
-import {LoopToken} from "../src/LoopToken.sol";
-contract LoopTokenTest is Test {
-    LoopToken token;
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
+contract NuvarethiTokenTest is Test {
+    NuvarethiToken token;
     function setUp() public {
-        token = new LoopToken(1000 ether, address(this));
+        token = new NuvarethiToken(1000 ether, address(this));
         token.sealIssuer(address(this));
     }
     function testMintAndTransfer() public {
@@ -15,7 +15,7 @@ contract LoopTokenTest is Test {
         assertEq(token.totalSupply(), 10 ether);
     }
     function testCap() public {
-        vm.expectRevert(LoopToken.CapExceeded.selector);
+        vm.expectRevert(NuvarethiToken.CapExceeded.selector);
         token.mint(address(this), 1001 ether);
     }
     function testUnauthorizedMint() public {

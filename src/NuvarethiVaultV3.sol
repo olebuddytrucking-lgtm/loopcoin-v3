@@ -5,7 +5,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /// Experimental. Two compromised signers can authorize theft; two lost keys can strand funds.
-contract LoopVaultV3 is ReentrancyGuard {
+contract NuvarethiVaultV3 is ReentrancyGuard {
     using SafeERC20 for IERC20;
     uint256 public constant WITHDRAWAL_DELAY = 2 days;
     uint256 public constant ROTATION_DELAY = 14 days;

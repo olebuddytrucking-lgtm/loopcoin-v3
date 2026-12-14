@@ -3,14 +3,14 @@ pragma solidity ^0.8.24;
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {ERC20Permit} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import {AccessControl} from "@openzeppelin/contracts/access/AccessControl.sol";
-contract LoopToken is ERC20, ERC20Permit, AccessControl {
+contract NuvarethiToken is ERC20, ERC20Permit, AccessControl {
     bytes32 public constant ISSUER_ROLE = keccak256("ISSUER_ROLE");
     uint256 public immutable cap;
     bool public issuerSealed;
     error IssuerSealed();
     error CapExceeded();
     error ZeroAddress();
-    constructor(uint256 hardCap, address admin) ERC20("LoopCoin", "LOOP") ERC20Permit("LoopCoin") {
+    constructor(uint256 hardCap, address admin) ERC20("Nuvarethi", "NUVA") ERC20Permit("Nuvarethi") {
         if (admin == address(0)) revert ZeroAddress();
         if (hardCap == 0) revert CapExceeded();
         cap = hardCap;

@@ -9,10 +9,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: foundry-rs/foundry-toolchain@v1
       - run: forge install OpenZeppelin/openzeppelin-contracts@v5.0.2 --no-git
-      - name: Install isolated LoopKey crypto candidate
+      - name: Install isolated NuvarethiKey crypto candidate
         run: |
-          git clone --depth 1 --branch v5.4.0 https://github.com/OpenZeppelin/openzeppelin-contracts.git lib/loopkey-crypto
-          test "$(git -C lib/loopkey-crypto rev-parse HEAD)" = c64a1edb67b6e3f4a15cca8909c9482ad33a02b0
+          git clone --depth 1 --branch v5.4.0 https://github.com/OpenZeppelin/openzeppelin-contracts.git lib/nuvarethikey-crypto
+          test "$(git -C lib/nuvarethikey-crypto rev-parse HEAD)" = c64a1edb67b6e3f4a15cca8909c9482ad33a02b0
       - run: forge install foundry-rs/forge-std@v1.9.7 --no-git
       - name: Reject obsolete Foundry test names
         run: |

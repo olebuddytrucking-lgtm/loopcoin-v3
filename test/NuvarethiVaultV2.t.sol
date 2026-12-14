@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
-import {LoopToken} from "../src/LoopToken.sol";
-import {LoopVaultV2} from "../src/LoopVaultV2.sol";
-contract LoopVaultV2Test is Test {
- LoopToken t;LoopVaultV2 v;
+import {NuvarethiToken} from "../src/NuvarethiToken.sol";
+import {NuvarethiVaultV2} from "../src/NuvarethiVaultV2.sol";
+contract NuvarethiVaultV2Test is Test {
+ NuvarethiToken t;NuvarethiVaultV2 v;
  address a=address(0xA1);address b=address(0xB2);address c=address(0xC3);address d=address(0xD4);
- function setUp() public {t=new LoopToken(1000 ether,address(this));t.sealIssuer(address(this));v=new LoopVaultV2(t,[a,b,c]);t.mint(address(v),100 ether);}
+ function setUp() public {t=new NuvarethiToken(1000 ether,address(this));t.sealIssuer(address(this));v=new NuvarethiVaultV2(t,[a,b,c]);t.mint(address(v),100 ether);}
  function vote(uint256 id,address signer) internal {vm.prank(signer);v.approve(id);}
  function withdrawal() internal returns(uint256){vm.prank(a);return v.proposeWithdrawal(d,10 ether);}
  function testFuzzAllPairs(uint8 pair) public {pair=uint8(bound(pair,0,2));uint256 id=withdrawal();vote(id,pair==2?b:a);vote(id,pair==0?b:c);vm.warp(block.timestamp+2 days);v.execute(id);assertEq(t.balanceOf(d),10 ether);}
