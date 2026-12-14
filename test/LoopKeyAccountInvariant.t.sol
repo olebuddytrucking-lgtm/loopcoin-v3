@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+import {Test} from "forge-std/Test.sol";
+import {StdInvariant} from "forge-std/StdInvariant.sol";
+import {LoopKeyAccount as A} from "../src/loopkey/LoopKeyAccount.sol";
+import {LoopKeyRegistry as R} from "../src/loopkey/LoopKeyRegistry.sol";
+import {LoopKeyPolicy as P} from "../src/loopkey/LoopKeyPolicy.sol";
+import {LoopKeyVerifier as W} from "../src/loopkey/LoopKeyVerifier.sol";
+import {LoopToken} from "../src/LoopToken.sol";
+import {LoopLimit as L} from "../src/LoopLimit.sol";
+import {LoopVaultV3 as V} from "../src/LoopVaultV3.sol";
+import {Base64} from "../lib/loopkey-crypto/contracts/utils/Base64.sol";
+contract AccountModelHandler is Test {
+ R public registry; LoopToken public token;
+ A[2] public accounts; L[2] public limits; V[2] public vaults; P[2] public policies;
+ struct Model {uint256 nonce;uint256 balance;uint256 spent;uint256 last;bool locked;bool vaultLocked;uint256 epoch;uint256 proposals;}
+ Model[2] private m;
+ uint256 public validExecutions;uint256 public rejectedAttempts;uint256 public clock;uint256 public received;
+ address constant RECIPIENT=address(0x12345);address constant B=address(0x2222);address constant C=address(0x3333);
+ uint256 constant N=0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551;
+ bytes32 constant ID=bytes32(uint256(1));
+ A.Intent[2] private previous; A.Assertion[2] private previousProof;
+ constructor(){registry=new R();token=new LoopToken(1000 ether,address(this));}
+ function initialize() external {
+  require(address(accounts[0])==address(0));token.sealIssuer(address(this));clock=vm.getBlockTimestamp();
+  for(uint256 j;j<2;j++){
+   address predicted=vm.computeCreateAddress(address(this),vm.getNonce(address(this))+3);
+   limits[j]=new L(token,predicted,5 ether,10 ether);
+   vaults[j]=new V(token,[predicted,B,C]);policies[j]=new P(limits[j],vaults[j],registry);
+   A.Enrollment memory e=A.Enrollment(address(this),ID,0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296,0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5,j,clock+1 days);
+   accounts[j]=new A(registry,policies[j],"loopcoin.example","https://loopcoin.example",keccak256(abi.encode(e)),predicted);
+   accounts[j].enrollInitialCredential(e,proof(accounts[j].enrollmentChallenge()));
+   token.mint(address(limits[j]),100 ether);token.mint(address(vaults[j]),100 ether);m[j].balance=100 ether;
+  }
+  payment(0,0);payment(1,0);mutate(0);mutate(1);
+ }
+ function proof(bytes32 challenge) private returns(A.Assertion memory q){
+  q.authenticatorData=abi.encodePacked(sha256("loopcoin.example"),bytes1(0x05),uint32(1));
+  q.clientDataJSON=string.concat('{"type":"webauthn.get","challenge":"',Base64.encodeURL(abi.encodePacked(challenge)),'","origin":"https://loopcoin.example"}');
+  (bytes32 rr,bytes32 ss)=vm.signP256(1,sha256(abi.encodePacked(q.authenticatorData,sha256(bytes(q.clientDataJSON)))));
+  q.r=uint256(rr);q.s=uint256(ss);if(q.s>N/2)q.s=N-q.s;
+ }
+ function make(uint256 j,bool vault,bytes memory data) private view returns(A.Intent memory i){
+  i=A.Intent(address(accounts[j]),ID,vault?address(vaults[j]):address(limits[j]),data,m[j].nonce,clock+1 days,P.IntentEpochs(1,vault?1:0,vault?m[j].epoch:0));
+ }
+ function sign(uint256 j,A.Intent memory i) private returns(A.Assertion memory){
+  (,bytes32 h)=policies[j].classifyAndHash(address(accounts[j]),i.target,i.data,i.epochs);
+  return proof(accounts[j].hashIntent(i,h));
+ }
+ function success(uint256 j,A.Intent memory i,A.Assertion memory q) private {
+  accounts[j].executeWithPasskey(i,q);m[j].nonce++;validExecutions++;previous[j]=i;previousProof[j]=q;
+ }
+ function reject(uint256 j,A.Intent memory i,A.Assertion memory q,bytes memory reason) private {
+  (bool ok,bytes memory out)=address(accounts[j]).call(abi.encodeCall(A.executeWithPasskey,(i,q)));
+  assertFalse(ok);assertEq(out,reason);rejectedAttempts++;
+ }
+ function payment(uint256 seed,uint256 raw) public {
+  uint256 j=seed%2;uint256 amount=1+raw%(6 ether);
+  A.Intent memory i=make(j,false,abi.encodeCall(L.pay,(RECIPIENT,amount)));A.Assertion memory q=sign(j,i);
+  uint256 spent=clock>=m[j].last+1 days?0:m[j].spent;
+  if(!m[j].locked&&amount<=5 ether&&amount<=10 ether-spent&&amount<=m[j].balance){
+   success(j,i,q);m[j].spent=spent+amount;m[j].last=clock;m[j].balance-=amount;received+=amount;
+  }else{
+   bytes memory reason;
+   if(!m[j].locked&&amount<=5 ether&&amount<=10 ether-spent&&amount>m[j].balance)
+    reason=abi.encodeWithSignature("ERC20InsufficientBalance(address,uint256,uint256)",address(limits[j]),m[j].balance,amount);
+   reject(j,i,q,abi.encodeWithSelector(A.DownstreamExecutionFailed.selector,reason));
+  }assertModel();
+ }
+ function spendingLock(uint256 seed,bool value) external {
+  uint256 j=seed%2;A.Intent memory i=make(j,false,abi.encodeCall(L.setLocked,(value)));success(j,i,sign(j,i));m[j].locked=value;assertModel();
+ }
+ function mutate(uint256 seed) public {
+  uint256 j=seed%2;A.Intent memory i=make(j,false,abi.encodeCall(L.pay,(RECIPIENT,1)));A.Assertion memory q=sign(j,i);
+  i.data=abi.encodeCall(L.pay,(RECIPIENT,2));reject(j,i,q,abi.encodeWithSelector(W.ChallengeMismatch.selector));assertModel();
+ }
+ function replay(uint256 seed) external {
+  uint256 j=seed%2;A.Intent memory i=previous[j];A.Assertion memory q=previousProof[j];
+  reject(j,i,q,abi.encodeWithSelector(clock>i.deadline?A.Expired.selector:A.InvalidNonce.selector));assertModel();
+ }
+ function advance(uint256 raw) external {clock+=1+raw%(3 days);vm.warp(clock);assertModel();}
+ function vaultAction(uint256 seed,bool lockAction) external {
+  uint256 j=seed%2;A.Intent memory i=make(j,true,lockAction?abi.encodeCall(V.lock,()):abi.encodeCall(V.proposeWithdrawal,(RECIPIENT,1)));A.Assertion memory q=sign(j,i);
+  if(m[j].vaultLocked)reject(j,i,q,abi.encodeWithSelector(A.DownstreamExecutionFailed.selector,abi.encodeWithSelector(V.Locked.selector)));
+  else {success(j,i,q);if(lockAction){m[j].vaultLocked=true;m[j].epoch++;}else m[j].proposals++;}assertModel();
+ }
+ function crossAccount(uint256 seed) external {
+  uint256 j=seed%2;A.Intent memory i=make(j,false,abi.encodeCall(L.pay,(RECIPIENT,1)));A.Assertion memory q=sign(j,i);
+  reject(1-j,i,q,abi.encodeWithSelector(A.InvalidAccount.selector));assertModel();
+ }
+ function duplicateEnroll(uint256 seed) external {
+  uint256 j=seed%2;A.Enrollment memory e;A.Assertion memory q;
+  (bool ok,bytes memory out)=address(accounts[j]).call(abi.encodeCall(A.enrollInitialCredential,(e,q)));
+  assertFalse(ok);assertEq(out,abi.encodeWithSelector(A.AlreadyInitialized.selector));rejectedAttempts++;assertModel();
+ }
+ function assertModel() public view {
+  assertEq(block.timestamp,clock);assertEq(token.balanceOf(RECIPIENT),received);assertEq(token.totalSupply(),400 ether);
+  uint256 sum=received;
+  for(uint256 j;j<2;j++){
+   assertEq(registry.nonces(address(accounts[j])),m[j].nonce);assertEq(registry.accountKeyEpoch(address(accounts[j])),1);assertEq(registry.activeCredentialCount(address(accounts[j])),1);assertTrue(accounts[j].initialized());
+   assertEq(token.balanceOf(address(limits[j])),m[j].balance);assertEq(limits[j].spent(),m[j].spent);assertEq(limits[j].lastPayment(),m[j].last);assertEq(limits[j].locked(),m[j].locked);assertEq(limits[j].owner(),address(accounts[j]));
+   assertEq(vaults[j].locked(),m[j].vaultLocked);assertEq(vaults[j].withdrawalEpoch(),m[j].epoch);assertEq(vaults[j].generation(),1);assertEq(vaults[j].nonce(),m[j].proposals);assertEq(vaults[j].signers(0),address(accounts[j]));assertEq(vaults[j].signers(1),B);assertEq(vaults[j].signers(2),C);assertEq(token.balanceOf(address(vaults[j])),100 ether);
+   sum+=m[j].balance+100 ether;
+  }assertEq(sum,400 ether);assertEq(validExecutions,m[0].nonce+m[1].nonce);
+ }
+}
+contract LoopKeyAccountInvariantTest is StdInvariant,Test {
+ AccountModelHandler h;
+ function setUp() public {h=new AccountModelHandler();h.initialize();bytes4[] memory s=new bytes4[](8);s[0]=h.payment.selector;s[1]=h.spendingLock.selector;s[2]=h.mutate.selector;s[3]=h.replay.selector;s[4]=h.advance.selector;s[5]=h.vaultAction.selector;s[6]=h.crossAccount.selector;s[7]=h.duplicateEnroll.selector;targetContract(address(h));targetSelector(FuzzSelector(address(h),s));}
+ function invariant_AccountModel() public view {h.assertModel();assertGe(h.validExecutions(),2);assertGe(h.rejectedAttempts(),2);}
+}
