@@ -28,7 +28,8 @@ contract LoopKeyAccountTest is Test {
  function proof(bytes32 challenge) internal returns(A.Assertion memory q){
   q.authenticatorData=abi.encodePacked(sha256("loopcoin.example"),bytes1(0x05),uint32(1));
   q.clientDataJSON=string.concat('{"type":"webauthn.get","challenge":"',Base64.encodeURL(abi.encodePacked(challenge)),'","origin":"https://loopcoin.example","crossOrigin":false}');
-  (q.r,q.s)=vm.signP256(1,sha256(abi.encodePacked(q.authenticatorData,sha256(bytes(q.clientDataJSON)))));
+  (bytes32 rr,bytes32 ss)=vm.signP256(1,sha256(abi.encodePacked(q.authenticatorData,sha256(bytes(q.clientDataJSON)))));
+  q.r=uint256(rr);q.s=uint256(ss);
   if(q.s>N/2)q.s=N-q.s;
  }
  function enroll() internal {A.Assertion memory q=proof(a.enrollmentChallenge());vm.prank(INIT);a.enrollInitialCredential(e,q);assertTrue(a.initialized());assertEq(r.activeCredentialCount(address(a)),1);}
