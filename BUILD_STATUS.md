@@ -49,3 +49,8 @@ For a local check, run `npx wrangler deploy --dry-run`, then `npx wrangler dev -
 - Open `/` and follow the demo link to `/app`. Check that `/app.html` resolves to the same demo and an unknown path returns 404.
 - Review an amount, then edit it. Confirmation should disappear. Confirm two simulated payments of 5 and check that further payments are blocked.
 - Open Vault, Community and Safety. Record one demo vote, reset, and verify the starting balance and voting controls return.
+
+
+## Gate 7B CI closeout and proposed Gate 7C
+
+Gate 7B corrective commit 6b197ce1665611eb892b6aa72bf1baf531b77066 passed all six jobs (runs 49443262501, 49443270409, 49443270360): 214 tests per job, 20 suites, 40,000 credential fuzz sequences in deep CI, 2,048,000 deep invariant calls, zero failures/skips/unexpected invariant reverts. Nine compiler warnings remain to review. Authenticated account credential management/recovery is not implemented. Gate 7C adds test-only governance, treasury and reward lifecycle coverage; CI pending. Historical snapshot eligibility and permissionless queue/execute are current design semantics; no governor emergency veto exists. No production changes.
