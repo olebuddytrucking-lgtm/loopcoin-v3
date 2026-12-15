@@ -2,6 +2,8 @@
 pragma solidity ^0.8.24;
 
 import {Test} from "forge-std/Test.sol";
+import {IERC20Errors} from "@openzeppelin/contracts/interfaces/draft-IERC6093.sol";
+import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol";
 import {NuvarethiToken} from "../src/NuvarethiToken.sol";
 import {IssuanceController as I} from "../src/IssuanceController.sol";
 import {CommunityTreasury as T} from "../src/CommunityTreasury.sol";
@@ -53,6 +55,62 @@ contract Gate7DIntegratedAdversarialTest is Test {
     struct TreasuryAndIssuanceSnapshot { bytes32 issuance; bytes32 grants; bytes32 balances; }
     struct RewardsSnapshot { bytes32 program; bytes32 claims; }
 
+    struct AccountCredential { address owner; bytes32 credentialId; }
+    struct ProgramBeneficiary { bytes32 programId; address beneficiary; }
+    struct AttemptedIds {
+        bytes32[] issuanceIds; uint256[] issuanceEpochs; bytes32[] grantIds;
+        bytes32[] programIds; uint256[] proposalIds; uint256[] operationIds;
+    }
+    AttemptedIds internal attempted;
+    AccountCredential[] internal trackedCredentials;
+    ProgramBeneficiary[] internal trackedBeneficiaries;
+    mapping(address=>mapping(bytes32=>bool)) internal seenAccountCred;
+    mapping(bytes32=>mapping(address=>bool)) internal seenProgramBeneficiary;
+    mapping(bytes32=>bool) internal seenIssues;
+    mapping(bytes32=>bool) internal seenGrants;
+    mapping(bytes32=>bool) internal seenPrograms;
+    mapping(uint256=>bool) internal seenEpochs;
+    mapping(uint256=>bool) internal seenProposals;
+    mapping(uint256=>bool) internal seenOperations;
+
+    function trackCredential(address owner,bytes32 id) internal {
+        if(!seenAccountCred[owner][id]){
+            seenAccountCred[owner][id]=true;
+            trackedCredentials.push(AccountCredential(owner,id));
+        }
+    }
+    function trackBeneficiary(bytes32 id,address beneficiary) internal {
+        if(!seenProgramBeneficiary[id][beneficiary]){
+            seenProgramBeneficiary[id][beneficiary]=true;
+            trackedBeneficiaries.push(ProgramBeneficiary(id,beneficiary));
+        }
+    }
+    function trackProgram(bytes32 id) internal {
+        if(!seenPrograms[id]){
+            seenPrograms[id]=true;attempted.programIds.push(id);
+            address[17] memory a=tracked();
+            for(uint256 j;j<a.length;j++)trackBeneficiary(id,a[j]);
+        }
+    }
+    function trackIssue(bytes32 id) internal {
+        if(!seenIssues[id]){seenIssues[id]=true;attempted.issuanceIds.push(id);}
+    }
+    function trackEpoch(uint256 epoch) internal {
+        if(!seenEpochs[epoch]){seenEpochs[epoch]=true;attempted.issuanceEpochs.push(epoch);}
+    }
+    function trackGrant(bytes32 id) internal {
+        if(!seenGrants[id]){seenGrants[id]=true;attempted.grantIds.push(id);}
+    }
+    function trackProposal(uint256 id) internal {
+        if(!seenProposals[id]){seenProposals[id]=true;attempted.proposalIds.push(id);}
+    }
+    function trackOperation(uint256 id) internal {
+        if(!seenOperations[id]){seenOperations[id]=true;attempted.operationIds.push(id);}
+    }
+    function downstreamError(bytes memory inner) internal pure returns(bytes memory) {
+        return abi.encodeWithSelector(A.DownstreamExecutionFailed.selector,inner);
+    }
+
     function setUp() public {
         token=new NuvarethiToken(1000 ether,address(this));
         members=new M(address(this));
@@ -75,6 +133,10 @@ contract Gate7DIntegratedAdversarialTest is Test {
         policy=new P(limit,vault,registry);
         A.Enrollment memory e=A.Enrollment(INIT,CREDENTIAL,X1,Y1,1,block.timestamp+1 days);
         account=new A(registry,policy,"nuvarethi.example","https://nuvarethi.example",keccak256(abi.encode(e)),predicted);
+        trackCredential(address(account),CREDENTIAL);
+        trackIssue(ISSUE);trackEpoch(issuer.currentPeriod());
+        trackGrant(VAULT_GRANT);trackGrant(LIMIT_GRANT);trackGrant(REWARD_GRANT);
+        trackProgram(PROGRAM);trackProposal(1);trackOperation(1);
         A.Assertion memory q=proof(account.enrollmentChallenge());
         vm.prank(INIT);account.enrollInitialCredential(e,q);
         assertEq(address(account),predicted);
@@ -101,6 +163,8 @@ contract Gate7DIntegratedAdversarialTest is Test {
         return proof(account.hashIntent(i,h));
     }
     function signedCall(address target,bytes memory data) internal returns(bytes memory out) {
+        trackCredential(address(account),CREDENTIAL);
+        if(target==address(vault))trackOperation(vault.nonce()+1);
         A.Intent memory i=intent(target,data);A.Assertion memory q=sign(i);
         uint256 beforeNonce=registry.nonces(address(account));
         vm.prank(RELAY);out=account.executeWithPasskey(i,q);
@@ -119,18 +183,31 @@ contract Gate7DIntegratedAdversarialTest is Test {
         assertLe(token.totalSupply(),token.cap());
         assertLe(issuer.mintedInEpoch(issuer.currentPeriod()),issuer.annualIssuanceLimit());
         assertLe(rewards.reserved(),token.balanceOf(address(rewards)));
+        uint256 programSum;
+        for(uint256 j;j<attempted.programIds.length;j++){
+            (,uint256 remaining,,)=rewards.programs(attempted.programIds[j]);
+            programSum+=remaining;
+        }
+        assertEq(rewards.reserved(),programSum,"tracked reward reservations");
     }
     function credentialSnapshot() internal view returns(CredentialSnapshot memory s) {
         address a=address(account);
         s.nonce=registry.nonces(a);s.epoch=registry.accountKeyEpoch(a);
-        (bool exists,bool active,uint256 x,uint256 y)=registry.getCredential(a,CREDENTIAL);
-        s.records=keccak256(abi.encode(exists,active,x,y,registry.activeCredentialCount(a),account.initialized()));
+        s.records=keccak256(abi.encode(account.initialized()));
+        for(uint256 j;j<trackedCredentials.length;j++){
+            AccountCredential memory t=trackedCredentials[j];
+            (bool exists,bool active,uint256 x,uint256 y)=registry.getCredential(t.owner,t.credentialId);
+            s.records=keccak256(abi.encode(s.records,t.owner,t.credentialId,exists,active,x,y));
+            s.records=keccak256(abi.encode(s.records,registry.activeCredentialCount(t.owner),
+                registry.accountKeyEpoch(t.owner),registry.nonces(t.owner)));
+        }
     }
     function vaultSnapshot() internal view returns(VaultSnapshot memory s) {
         s.security=keccak256(abi.encode(vault.nonce(),vault.generation(),vault.withdrawalEpoch(),vault.locked(),
             vault.signers(0),vault.signers(1),vault.signers(2),token.balanceOf(address(vault))));
         address[17] memory a=tracked();
-        for(uint256 id=1;id<=vault.nonce();id++){
+        for(uint256 k;k<attempted.operationIds.length;k++){
+            uint256 id=attempted.operationIds[k];
             (bool ok,bytes memory out)=address(vault).staticcall(abi.encodeWithSignature("operations(uint256)",id));
             require(ok,"vault getter");
             s.operations=keccak256(abi.encode(s.operations,id,out));
@@ -145,17 +222,31 @@ contract Gate7DIntegratedAdversarialTest is Test {
         for(uint256 j;j<a.length;j++)s.membership=keccak256(abi.encode(s.membership,members.statusOf(a[j]),
             members.hasRole(members.REGISTRAR_ROLE(),a[j]),members.hasRole(members.DEFAULT_ADMIN_ROLE(),a[j])));
         s.proposals=keccak256(abi.encode(governor.proposalCount()));
-        for(uint256 id=1;id<=governor.proposalCount();id++){
+        for(uint256 k;k<attempted.proposalIds.length;k++){
+            uint256 id=attempted.proposalIds[k];
             G.Proposal memory p=governor.proposal(id);
-            s.proposals=keccak256(abi.encode(s.proposals,p,members.activeMemberCountAt(p.snapshot)));
-            for(uint256 j;j<a.length;j++)s.proposals=keccak256(abi.encode(s.proposals,governor.hasVoted(id,a[j]),members.isActiveMemberAt(a[j],p.snapshot)));
+            s.proposals=keccak256(abi.encode(s.proposals,id,p));
+            if(p.target!=address(0))s.proposals=keccak256(abi.encode(s.proposals,members.activeMemberCountAt(p.snapshot)));
+            for(uint256 j;j<a.length;j++){
+                s.proposals=keccak256(abi.encode(s.proposals,governor.hasVoted(id,a[j])));
+                if(p.target!=address(0))s.proposals=keccak256(abi.encode(s.proposals,members.isActiveMemberAt(a[j],p.snapshot)));
+            }
         }
     }
     function treasurySnapshot() internal view returns(TreasuryAndIssuanceSnapshot memory s) {
         s.issuance=keccak256(abi.encode(issuer.currentPeriod(),issuer.mintedInEpoch(issuer.currentPeriod()),
-            issuer.annualIssuanceLimit(),issuer.issuancePaused(),issuer.executedIssuances(ISSUE),token.totalSupply()));
-        s.grants=keccak256(abi.encode(treasury.grantsPaused(),treasury.executedGrants(VAULT_GRANT),
-            treasury.executedGrants(LIMIT_GRANT),treasury.executedGrants(REWARD_GRANT)));
+            issuer.annualIssuanceLimit(),issuer.issuancePaused(),token.totalSupply(),token.issuerSealed()));
+        for(uint256 j;j<attempted.issuanceIds.length;j++){
+            bytes32 id=attempted.issuanceIds[j];
+            s.issuance=keccak256(abi.encode(s.issuance,id,issuer.executedIssuances(id)));
+        }
+        for(uint256 j;j<attempted.issuanceEpochs.length;j++){
+            uint256 e=attempted.issuanceEpochs[j];s.issuance=keccak256(abi.encode(s.issuance,e,issuer.mintedInEpoch(e)));
+        }
+        s.grants=keccak256(abi.encode(treasury.grantsPaused()));
+        for(uint256 j;j<attempted.grantIds.length;j++){
+            bytes32 id=attempted.grantIds[j];s.grants=keccak256(abi.encode(s.grants,id,treasury.executedGrants(id)));
+        }
         address[17] memory a=tracked();
         for(uint256 j;j<a.length;j++){
             s.balances=keccak256(abi.encode(s.balances,a[j],token.balanceOf(a[j])));
@@ -164,11 +255,23 @@ contract Gate7DIntegratedAdversarialTest is Test {
             s.grants=keccak256(abi.encode(s.grants,treasury.hasRole(treasury.GOVERNANCE_ROLE(),a[j]),treasury.hasRole(treasury.EMERGENCY_ROLE(),a[j])));
         }
     }
+    function rewardProgramSnapshot() internal view returns(bytes32 h) {
+        h=keccak256(abi.encode(rewards.reserved(),token.balanceOf(address(rewards)),token.balanceOf(address(treasury))));
+        for(uint256 j;j<attempted.programIds.length;j++){
+            bytes32 id=attempted.programIds[j];
+            (bytes32 root,uint256 remaining,uint64 expiry,bool closed)=rewards.programs(id);
+            h=keccak256(abi.encode(h,id,root,remaining,expiry,closed));
+        }
+    }
     function rewardsSnapshot() internal view returns(RewardsSnapshot memory s) {
-        (bytes32 root,uint256 remaining,uint64 expiry,bool closed)=rewards.programs(PROGRAM);
-        s.program=keccak256(abi.encode(root,remaining,expiry,closed,rewards.reserved(),token.balanceOf(address(rewards))));
+        s.program=rewardProgramSnapshot();
+        for(uint256 j;j<trackedBeneficiaries.length;j++){
+            ProgramBeneficiary memory b=trackedBeneficiaries[j];
+            s.claims=keccak256(abi.encode(s.claims,b.programId,b.beneficiary,
+                rewards.claimed(b.programId,b.beneficiary),token.balanceOf(b.beneficiary)));
+        }
         address[17] memory a=tracked();
-        for(uint256 j;j<a.length;j++)s.claims=keccak256(abi.encode(s.claims,rewards.claimed(PROGRAM,a[j]),rewards.hasRole(rewards.DEFAULT_ADMIN_ROLE(),a[j])));
+        for(uint256 j;j<a.length;j++)s.claims=keccak256(abi.encode(s.claims,rewards.hasRole(rewards.DEFAULT_ADMIN_ROLE(),a[j])));
     }
     function snapshot() internal view returns(bytes32 h) {
         h=keccak256(abi.encode(credentialSnapshot()));
@@ -179,18 +282,21 @@ contract Gate7DIntegratedAdversarialTest is Test {
         h=keccak256(abi.encode(h,rewardsSnapshot()));
     }
     function reject(address caller,address target,bytes memory data,bytes memory reason) internal {
+        trackEpoch(issuer.currentPeriod());
         bytes32 beforeState=snapshot();
         vm.prank(caller);(bool ok,bytes memory out)=target.call(data);
         assertFalse(ok,"unexpected success");assertEq(out,reason,"unexpected revert");
         assertEq(snapshot(),beforeState,"cross-module rollback drift");conserved();
     }
     function prepare(address target,bytes memory data) internal returns(uint256 id) {
+        trackProposal(governor.proposalCount()+1);trackEpoch(issuer.currentPeriod());
         vm.prank(ALICE);id=governor.propose(target,data,keccak256(data));
         vm.prank(ALICE);governor.castVote(id,true);
         vm.prank(BOB);governor.castVote(id,true);
         vm.warp(governor.proposal(id).end);
         vm.prank(RELAY);governor.queue(id);
         vm.warp(governor.proposal(id).eta);
+        trackEpoch(issuer.currentPeriod());
     }
     function govern(address target,bytes memory data) internal returns(uint256 id) {
         id=prepare(target,data);
@@ -232,10 +338,10 @@ contract Gate7DIntegratedAdversarialTest is Test {
         A.Intent memory i=intent(address(limit),abi.encodeCall(L.pay,(CAROL,1 ether)));
         A.Assertion memory q=sign(i);
         reject(RELAY,address(account),abi.encodeCall(A.executeWithPasskey,(i,q)),
-            abi.encodeWithSelector(A.DownstreamExecutionFailed.selector,bytes("")));
+            downstreamError(bytes("")));
         i=intent(address(limit),abi.encodeCall(L.pay,(CAROL,6 ether)));q=sign(i);
         reject(RELAY,address(account),abi.encodeCall(A.executeWithPasskey,(i,q)),
-            abi.encodeWithSelector(A.DownstreamExecutionFailed.selector,bytes("")));
+            downstreamError(bytes("")));
         assertEq(limit.spent(),10 ether);assertEq(token.balanceOf(address(limit)),30 ether);
         assertEq(token.balanceOf(ALICE),5 ether);assertEq(token.balanceOf(BOB),5 ether);
         assertEq(token.balanceOf(CAROL),0);assertEq(registry.nonces(address(account)),2);
@@ -269,6 +375,7 @@ contract Gate7DIntegratedAdversarialTest is Test {
         uint256 bad=prepare(address(vault),withdraw);
         reject(RELAY,address(governor),abi.encodeCall(G.execute,(bad)),bytes(""));
         assertFalse(governor.proposal(bad).executed);assertEq(vault.nonce(),0);
+        trackOperation(vault.nonce()+1);
         vm.prank(BOB);uint256 operation=vault.proposeWithdrawal(ALICE,8 ether);
         uint256 relayProposal=prepare(address(vault),abi.encodeCall(V.execute,(operation)));
         reject(RELAY,address(vault),abi.encodeCall(V.execute,(operation)),abi.encodeWithSelector(V.NoQuorum.selector));
@@ -282,6 +389,157 @@ contract Gate7DIntegratedAdversarialTest is Test {
         assertEq(token.balanceOf(ALICE),8 ether);assertEq(token.balanceOf(address(vault)),22 ether);
         assertEq(registry.nonces(address(account)),1);
         reject(RELAY,address(governor),abi.encodeCall(G.execute,(relayProposal)),bytes(""));
+        conserved();
+    }
+
+    function grant(bytes32 id,address recipient,uint256 amount) internal {
+        trackGrant(id);
+        govern(address(treasury),abi.encodeCall(T.releaseGrant,(id,recipient,amount,PURPOSE)));
+        assertTrue(treasury.executedGrants(id));
+    }
+    function readOperation(uint256 id) internal view returns(V.Operation memory o) {
+        (bool ok,bytes memory out)=address(vault).staticcall(abi.encodeWithSignature("operations(uint256)",id));
+        require(ok,"operation getter");
+        o=abi.decode(out,(V.Operation));
+    }
+    function approvedWithdrawal(address recipient,uint256 amount) internal returns(uint256 id) {
+        trackOperation(vault.nonce()+1);
+        id=abi.decode(signedCall(address(vault),abi.encodeCall(V.proposeWithdrawal,(recipient,amount))),(uint256));
+        signedCall(address(vault),abi.encodeCall(V.approve,(id)));
+        vm.prank(BOB);vault.approve(id);
+        V.Operation memory o=readOperation(id);
+        assertEq(o.votes,2);assertEq(o.ready,block.timestamp+vault.WITHDRAWAL_DELAY());
+        conserved();
+    }
+    function rejectSigned(address target,bytes memory data,bytes memory expected) internal {
+        trackCredential(address(account),CREDENTIAL);
+        if(target==address(vault))trackOperation(vault.nonce()+1);
+        A.Intent memory i=intent(target,data);A.Assertion memory q=sign(i);
+        reject(RELAY,address(account),abi.encodeCall(A.executeWithPasskey,(i,q)),expected);
+    }
+
+    // 7D-05: Funding cannot change a quorum-anchored withdrawal deadline.
+    function test_UnderfundedVaultRetryAndExpiry() public {
+        fund(address(vault),VAULT_GRANT,2 ether);
+        uint256 id=approvedWithdrawal(ALICE,8 ether);
+        V.Operation memory original=readOperation(id);
+        uint256 deadline=original.ready+vault.WINDOW();
+        vm.warp(original.ready);
+        reject(RELAY,address(vault),abi.encodeCall(V.execute,(id)),
+            abi.encodeWithSelector(IERC20Errors.ERC20InsufficientBalance.selector,address(vault),2 ether,8 ether));
+        assertFalse(readOperation(id).executed);
+        assertEq(keccak256(abi.encode(readOperation(id))),keccak256(abi.encode(original)));
+        grant(keccak256("retry topup"),address(vault),10 ether);
+        assertEq(keccak256(abi.encode(readOperation(id))),keccak256(abi.encode(original)));
+        assertLe(block.timestamp,deadline);
+        // Execute at the inclusive deadline, not at a newly extended timestamp.
+        vm.warp(deadline);
+        vm.prank(RELAY);vault.execute(id);
+        assertTrue(readOperation(id).executed);assertEq(readOperation(id).ready,original.ready);
+        assertEq(token.balanceOf(ALICE),8 ether);assertEq(token.balanceOf(address(vault)),4 ether);
+        assertEq(token.balanceOf(address(treasury)),88 ether);
+        conserved();
+
+        uint256 second=approvedWithdrawal(CAROL,1 ether);
+        uint256 secondDeadline=readOperation(second).ready+vault.WINDOW();
+        vm.warp(secondDeadline+1);
+        reject(RELAY,address(vault),abi.encodeCall(V.execute,(second)),abi.encodeWithSelector(V.Expired.selector));
+        assertFalse(readOperation(second).executed);assertEq(token.balanceOf(CAROL),0);
+        assertTrue(readOperation(id).executed);conserved();
+    }
+
+    // 7D-06: Each emergency control is scoped; vault locking invalidates old epochs.
+    function test_EmergencyControlsAreIndependent() public {
+        govern(address(issuer),abi.encodeCall(I.issueBudget,(ISSUE,60 ether)));
+        grant(VAULT_GRANT,address(vault),20 ether);grant(LIMIT_GRANT,address(limit),20 ether);
+        vm.prank(EMERGENCY);issuer.pauseIssuance();
+        assertTrue(issuer.issuancePaused());assertFalse(treasury.grantsPaused());
+        bytes32 blockedIssue=keccak256("paused issue");
+        trackIssue(blockedIssue);
+        uint256 ip=prepare(address(issuer),abi.encodeCall(I.issueBudget,(blockedIssue,1 ether)));
+        reject(RELAY,address(governor),abi.encodeCall(G.execute,(ip)),bytes(""));
+        assertFalse(issuer.executedIssuances(blockedIssue));assertEq(token.totalSupply(),60 ether);
+        // Issuance pause does not stop a funded, authorized grant.
+        grant(keccak256("grant while issuance paused"),address(limit),1 ether);
+        vm.prank(EMERGENCY);treasury.pauseGrants();
+        bytes32 blockedGrant=keccak256("paused grant");trackGrant(blockedGrant);
+        uint256 gp=prepare(address(treasury),abi.encodeCall(T.releaseGrant,(blockedGrant,ALICE,1 ether,PURPOSE)));
+        reject(RELAY,address(governor),abi.encodeCall(G.execute,(gp)),bytes(""));
+        assertFalse(treasury.executedGrants(blockedGrant));
+        reject(EMERGENCY,address(issuer),abi.encodeCall(I.unpauseIssuance,()),
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector,EMERGENCY,issuer.GOVERNANCE_ROLE()));
+        reject(EMERGENCY,address(treasury),abi.encodeCall(T.unpauseGrants,()),
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector,EMERGENCY,treasury.GOVERNANCE_ROLE()));
+        // Both pauses leave already-funded spending and vault flows available.
+        signedCall(address(limit),abi.encodeCall(L.pay,(ALICE,2 ether)));
+        uint256 first=approvedWithdrawal(BOB,3 ether);
+        signedCall(address(limit),abi.encodeCall(L.setLocked,(true)));
+        rejectSigned(address(limit),abi.encodeCall(L.pay,(ALICE,1 ether)),downstreamError(bytes("")));
+        vm.warp(readOperation(first).ready);
+        vm.prank(RELAY);vault.execute(first);
+        assertEq(token.balanceOf(BOB),3 ether);assertTrue(limit.locked());conserved();
+
+        uint256 stale=approvedWithdrawal(CAROL,1 ether);
+        uint256 oldEpoch=vault.withdrawalEpoch();
+        uint256 oldGeneration=vault.generation();
+        signedCall(address(vault),abi.encodeCall(V.lock,()));
+        assertTrue(vault.locked());assertEq(vault.withdrawalEpoch(),oldEpoch+1);
+        assertEq(vault.generation(),oldGeneration);
+        reject(RELAY,address(vault),abi.encodeCall(V.execute,(stale)),abi.encodeWithSelector(V.Stale.selector));
+        rejectSigned(address(vault),abi.encodeCall(V.proposeWithdrawal,(CAROL,1 ether)),
+            downstreamError(abi.encodeWithSelector(V.Locked.selector)));
+        signedCall(address(limit),abi.encodeCall(L.setLocked,(false)));
+        signedCall(address(limit),abi.encodeCall(L.pay,(ALICE,1 ether)));
+        assertTrue(issuer.issuancePaused());assertTrue(treasury.grantsPaused());assertTrue(vault.locked());
+        assertEq(token.balanceOf(ALICE),3 ether);assertEq(token.balanceOf(CAROL),0);
+        assertEq(token.balanceOf(address(vault)),17 ether);assertEq(token.balanceOf(address(limit)),18 ether);
+        assertEq(token.balanceOf(address(treasury)),19 ether);assertEq(token.totalSupply(),60 ether);
+        conserved();
+        // A paused treasury does not independently block authorized issuance.
+        govern(address(issuer),abi.encodeCall(I.unpauseIssuance,()));
+        assertFalse(issuer.issuancePaused());assertTrue(treasury.grantsPaused());
+        govern(address(issuer),abi.encodeCall(I.issueBudget,(blockedIssue,1 ether)));
+        assertTrue(issuer.executedIssuances(blockedIssue));
+        assertEq(token.totalSupply(),61 ether);assertEq(token.balanceOf(address(treasury)),20 ether);
+        conserved();
+    }
+
+    // 7D-07: Historical vote eligibility is intentionally distinct from live reward eligibility.
+    function test_HistoricalVoteAndLiveRewardEligibility() public {
+        fund(address(rewards),REWARD_GRANT,10 ether);
+        bytes32 id=keccak256("scoped eligibility reward");trackProgram(id);trackBeneficiary(id,BOB);
+        bytes32 root=keccak256(bytes.concat(keccak256(abi.encode(id,BOB,4 ether))));
+        uint64 expiry=uint64(block.timestamp+10 days);
+        govern(address(rewards),abi.encodeCall(D.createProgram,(id,root,10 ether,expiry)));
+        assertEq(rewards.reserved(),10 ether);
+        bytes32 nextGrant=keccak256("historical vote grant");trackGrant(nextGrant);
+        bytes memory data=abi.encodeCall(T.releaseGrant,(nextGrant,address(vault),1 ether,PURPOSE));
+        trackProposal(governor.proposalCount()+1);
+        vm.prank(ALICE);uint256 p=governor.propose(address(treasury),data,keccak256(data));
+        uint48 snap=governor.proposal(p).snapshot;
+        assertTrue(members.isActiveMemberAt(BOB,snap));
+        members.suspendMember(BOB);assertFalse(members.isActiveMember(BOB));
+        assertTrue(members.isActiveMemberAt(BOB,snap));conserved();
+        vm.prank(BOB);governor.castVote(p,true);
+        assertTrue(governor.hasVoted(p,BOB));assertEq(governor.proposal(p).yes,1);
+        reject(BOB,address(governor),abi.encodeCall(G.castVote,(p,false)),bytes(""));
+        bytes memory claimData=abi.encodeCall(D.claim,(id,4 ether,new bytes32[](0)));
+        reject(BOB,address(rewards),claimData,bytes(""));
+        assertFalse(rewards.claimed(id,BOB));assertEq(rewards.reserved(),10 ether);
+        vm.prank(ALICE);governor.castVote(p,true);
+        vm.warp(governor.proposal(p).end);vm.prank(RELAY);governor.queue(p);
+        vm.warp(governor.proposal(p).eta);vm.prank(RELAY);governor.execute(p);
+        assertTrue(governor.proposal(p).executed);assertTrue(treasury.executedGrants(nextGrant));
+        assertFalse(members.isActiveMember(BOB));
+        members.approveMember(BOB);assertTrue(members.isActiveMember(BOB));
+        assertLe(block.timestamp,expiry);
+        vm.prank(BOB);rewards.claim(id,4 ether,new bytes32[](0));
+        (,uint256 remaining,,bool closed)=rewards.programs(id);
+        assertFalse(closed);assertTrue(rewards.claimed(id,BOB));assertEq(remaining,6 ether);
+        assertEq(rewards.reserved(),6 ether);assertEq(token.balanceOf(address(rewards)),6 ether);
+        assertEq(token.balanceOf(BOB),4 ether);assertEq(token.balanceOf(address(vault)),1 ether);
+        assertEq(token.balanceOf(address(treasury)),89 ether);
+        reject(BOB,address(rewards),claimData,bytes(""));
         conserved();
     }
 }

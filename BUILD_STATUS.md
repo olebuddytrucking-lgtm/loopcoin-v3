@@ -60,3 +60,9 @@ Gate 7B corrective commit 6b197ce1665611eb892b6aa72bf1baf531b77066 passed all si
 Gate 7C commit 229f83746112b71ed282e8ac7d489d67c92fc802 passed all six jobs (49455420484, 49455427285, 49455426882): 228 tests per job across 21 suites, 40,000 randomized governance/grant runs, 40,000 randomized credential runs, 2,048,000 deep invariant calls, zero failures/skips/invariant reverts. Nine compiler mutability warnings remain. Independent audit and authenticated account-level credential management/recovery are outstanding.
 
 Gate 7D initial test-only slice adds a shared-token fixture and four regressions (7D-01 through 7D-04), targeting 232 tests across 22 suites. The remaining six scenarios are pending. Compilation and execution of this slice are unverified until CI completes; no separate invariant suite or production, dependency, main, spending or currency deployment changes are included.
+
+## Gate 7D intermediate verification and proposed 235-test slice
+
+Commit 9522151329615cb6ce86e29d6ceb46109dda5f95 passed all six jobs (runs 49458657112, 49458667253, 49458667095): 232 tests per job across 22 suites, 2,048,000 deep invariant calls, 131,072 standard invariant calls, 40,000 deep governance and 40,000 deep credential fuzz runs, zero failures/skips/reported invariant reverts. Ten nonblocking test mutability warnings, including the Gate 7D proof helper. The initial four integration tests passed.
+
+The next test-only slice adds scoped/deduplicated attempted identifiers, program and beneficiary accounting snapshots, and three regressions (7D-05 through 7D-07), targeting 235 tests across 22 suites. Compilation and execution remain pending CI; 7D-08 through 7D-10 are held. No separate invariant suite, production, dependency, main, spending or deployment changes; independent audit and authenticated credential recovery remain outstanding.
