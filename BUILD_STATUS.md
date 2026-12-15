@@ -54,3 +54,9 @@ For a local check, run `npx wrangler deploy --dry-run`, then `npx wrangler dev -
 ## Gate 7B CI closeout and proposed Gate 7C
 
 Gate 7B corrective commit 6b197ce1665611eb892b6aa72bf1baf531b77066 passed all six jobs (runs 49443262501, 49443270409, 49443270360): 214 tests per job, 20 suites, 40,000 credential fuzz sequences in deep CI, 2,048,000 deep invariant calls, zero failures/skips/unexpected invariant reverts. Nine compiler warnings remain to review. Authenticated account credential management/recovery is not implemented. Gate 7C adds test-only governance, treasury and reward lifecycle coverage; CI pending. Historical snapshot eligibility and permissionless queue/execute are current design semantics; no governor emergency veto exists. No production changes.
+
+## Gate 7C CI closeout and initial Gate 7D slice
+
+Gate 7C commit 229f83746112b71ed282e8ac7d489d67c92fc802 passed all six jobs (49455420484, 49455427285, 49455426882): 228 tests per job across 21 suites, 40,000 randomized governance/grant runs, 40,000 randomized credential runs, 2,048,000 deep invariant calls, zero failures/skips/invariant reverts. Nine compiler mutability warnings remain. Independent audit and authenticated account-level credential management/recovery are outstanding.
+
+Gate 7D initial test-only slice adds a shared-token fixture and four regressions (7D-01 through 7D-04), targeting 232 tests across 22 suites. The remaining six scenarios are pending. Compilation and execution of this slice are unverified until CI completes; no separate invariant suite or production, dependency, main, spending or currency deployment changes are included.
