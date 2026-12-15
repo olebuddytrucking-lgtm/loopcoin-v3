@@ -644,4 +644,63 @@ contract Gate7DIntegratedAdversarialTest is Test {
         assertFalse(governor.proposal(duplicate).executed);
         conserved();
     }
+
+    // 7D-09: Expired reward custody returns to treasury independently of grant pause.
+    function test_ExpiredRewardTreasuryRecirculation() public {
+        fund(address(rewards),REWARD_GRANT,10 ether);
+        trackProgram(PROGRAM);trackBeneficiary(PROGRAM,BOB);
+        bytes32 root=keccak256(bytes.concat(keccak256(abi.encode(PROGRAM,BOB,4 ether))));
+        uint64 expiry=uint64(block.timestamp+10 days);
+        govern(address(rewards),abi.encodeCall(D.createProgram,(PROGRAM,root,10 ether,expiry)));
+        assertEq(rewards.reserved(),10 ether);
+        vm.prank(BOB);rewards.claim(PROGRAM,4 ether,new bytes32[](0));
+        assertTrue(rewards.claimed(PROGRAM,BOB));
+        assertEq(rewards.reserved(),6 ether);
+        assertEq(token.balanceOf(address(rewards)),6 ether);
+        assertEq(token.balanceOf(BOB),4 ether);
+        assertEq(token.balanceOf(address(treasury)),90 ether);
+        conserved();
+
+        vm.prank(EMERGENCY);treasury.pauseGrants();
+        assertTrue(treasury.grantsPaused());
+        vm.warp(expiry);
+        reject(RELAY,address(rewards),abi.encodeCall(D.closeExpired,(PROGRAM)),bytes(""));
+        vm.warp(uint256(expiry)+1);
+        trackEpoch(issuer.currentPeriod());
+        vm.prank(RELAY);rewards.closeExpired(PROGRAM);
+        (bytes32 finalRoot,uint256 remaining,uint64 finalExpiry,bool closed)=rewards.programs(PROGRAM);
+        assertEq(finalRoot,root);assertEq(finalExpiry,expiry);
+        assertTrue(closed);assertEq(remaining,0);
+        assertTrue(rewards.claimed(PROGRAM,BOB));
+        assertEq(rewards.reserved(),0);
+        assertEq(token.balanceOf(address(rewards)),0);
+        assertEq(token.balanceOf(address(treasury)),96 ether);
+        assertEq(token.balanceOf(BOB),4 ether);
+        assertTrue(treasury.grantsPaused());conserved();
+        reject(RELAY,address(rewards),abi.encodeCall(D.closeExpired,(PROGRAM)),bytes(""));
+
+        bytes32 recycled=keccak256("expired reward recirculation");trackGrant(recycled);
+        bytes memory redistribution=abi.encodeCall(T.releaseGrant,(recycled,address(vault),6 ether,PURPOSE));
+        reject(RELAY,address(treasury),redistribution,
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector,RELAY,treasury.GOVERNANCE_ROLE()));
+        reject(EMERGENCY,address(treasury),abi.encodeCall(T.unpauseGrants,()),
+            abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector,EMERGENCY,treasury.GOVERNANCE_ROLE()));
+        uint256 proposalId=prepare(address(treasury),redistribution);
+        reject(RELAY,address(governor),abi.encodeCall(G.execute,(proposalId)),bytes(""));
+        assertFalse(governor.proposal(proposalId).executed);
+        assertFalse(treasury.executedGrants(recycled));
+        assertEq(token.balanceOf(address(treasury)),96 ether);
+        govern(address(treasury),abi.encodeCall(T.unpauseGrants,()));
+        assertFalse(treasury.grantsPaused());
+        vm.prank(RELAY);governor.execute(proposalId);
+        assertTrue(governor.proposal(proposalId).executed);
+        assertTrue(treasury.executedGrants(recycled));
+        assertEq(token.balanceOf(address(treasury)),90 ether);
+        assertEq(token.balanceOf(address(vault)),6 ether);
+        assertEq(token.balanceOf(BOB),4 ether);
+        assertEq(token.balanceOf(address(rewards)),0);
+        assertEq(rewards.reserved(),0);
+        assertEq(token.totalSupply(),100 ether);
+        conserved();
+    }
 }
