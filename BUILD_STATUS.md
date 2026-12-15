@@ -26,6 +26,14 @@ Commit dc65f8e38ed1ae2a5bc512b47ec76df59e1ad72c passed both standard Solidity ru
 
 A separate test-only adversarial issuance suite is being introduced. No production contract or dependency changes are included. Gate 7A is pending CI compilation and execution; no passing result is claimed.
 
+## Gate 7A remote verification — December 14, 2026
+
+Commit ab031fc3dc77692bcd9f84f9f125c4c278d8a144 passed all six CI jobs (runs 49404535946, 49404553888, 49404553902), 205 tests per job across 19 suites, including all 16 Gate 7A tests. Four deep seeds reported 2,048,000 invariant calls total and zero unexpected reverts; no failures or skips. Eight compiler warnings were test-only mutability suggestions.
+
+## Proposed Gate 7B
+
+A test-only credential lifecycle suite exercises the registry and actual signed account execution with two independent accounts and a shadow model. Account impersonation in tests simulates future authorized registry management; no authenticated credential-management or recovery route has been implemented. CI results pending. No production changes.
+
 ## Historical context
 
 The earlier partial-import status described the initial token and starter tests, with other components pending at that time. That description is not a current inventory. Consult the repository history for implementation details.
