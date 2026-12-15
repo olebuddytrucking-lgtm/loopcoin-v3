@@ -13,6 +13,7 @@ import {RewardDistributor as D} from "../src/RewardDistributor.sol";
 import {NuvarethiKeyRegistry as R} from "../src/nuvarethikey/NuvarethiKeyRegistry.sol";
 import {NuvarethiKeyAccount as A} from "../src/nuvarethikey/NuvarethiKeyAccount.sol";
 import {NuvarethiKeyPolicy as P} from "../src/nuvarethikey/NuvarethiKeyPolicy.sol";
+import {NuvarethiKeyVerifier as W} from "../src/nuvarethikey/NuvarethiKeyVerifier.sol";
 import {NuvarethiLimit as L} from "../src/NuvarethiLimit.sol";
 import {NuvarethiVaultV3 as V} from "../src/NuvarethiVaultV3.sol";
 import {Base64} from "../lib/nuvarethikey-crypto/contracts/utils/Base64.sol";
@@ -540,6 +541,102 @@ contract Gate7DIntegratedAdversarialTest is Test {
         assertEq(token.balanceOf(BOB),4 ether);assertEq(token.balanceOf(address(vault)),1 ether);
         assertEq(token.balanceOf(address(treasury)),89 ether);
         reject(BOB,address(rewards),claimData,bytes(""));
+        conserved();
+    }
+
+    // 7D-08: Keep each assertion fresh in every dimension except the one being tested.
+    function rejectIntent(A.Intent memory i,A.Assertion memory q,bytes memory expected) internal {
+        trackCredential(i.account,i.credentialId);
+        reject(RELAY,address(account),abi.encodeCall(A.executeWithPasskey,(i,q)),expected);
+    }
+    function executeIntent(A.Intent memory i,A.Assertion memory q) internal {
+        uint256 beforeNonce=registry.nonces(address(account));
+        vm.prank(RELAY);account.executeWithPasskey(i,q);
+        assertEq(registry.nonces(address(account)),beforeNonce+1);
+        conserved();
+    }
+    function replayNonceAndChain(uint256 executedProposal,uint256 duplicateProposal) internal {
+        // The duplicated grant is already queued while the signed payment remains unused.
+        A.Intent memory i=intent(address(limit),abi.encodeCall(L.pay,(ALICE,2 ether)));
+        A.Assertion memory q=sign(i);
+        reject(RELAY,address(governor),abi.encodeCall(G.execute,(duplicateProposal)),bytes(""));
+        assertFalse(governor.proposal(duplicateProposal).executed);
+        assertTrue(treasury.executedGrants(LIMIT_GRANT));
+        executeIntent(i,q);
+        assertEq(token.balanceOf(ALICE),2 ether);
+        assertEq(limit.spent(),2 ether);
+        rejectIntent(i,q,abi.encodeWithSelector(A.InvalidNonce.selector));
+        reject(RELAY,address(governor),abi.encodeCall(G.execute,(executedProposal)),bytes(""));
+        assertTrue(governor.proposal(executedProposal).executed);
+
+        // A genuinely unused assertion fails on another chain, but still works on its own chain.
+        i=intent(address(limit),abi.encodeCall(L.pay,(BOB,1 ether)));q=sign(i);
+        uint256 originalChain=block.chainid;
+        bytes32 originalDomain=account.domainSeparator();
+        vm.chainId(originalChain==31337?31338:31337);
+        assertTrue(account.domainSeparator()!=originalDomain);
+        rejectIntent(i,q,abi.encodeWithSelector(W.ChallengeMismatch.selector));
+        vm.chainId(originalChain);
+        assertEq(account.domainSeparator(),originalDomain);
+        executeIntent(i,q);assertEq(token.balanceOf(BOB),1 ether);
+        assertEq(registry.nonces(address(account)),2);
+    }
+    function replayVaultEpoch() internal {
+        trackOperation(vault.nonce()+1);
+        A.Intent memory i=intent(address(vault),abi.encodeCall(V.proposeWithdrawal,(CAROL,1 ether)));
+        A.Assertion memory q=sign(i);
+        uint256 previousEpoch=vault.withdrawalEpoch();
+        vm.prank(BOB);vault.lock();
+        assertEq(vault.withdrawalEpoch(),previousEpoch+1);assertTrue(vault.locked());
+        // Test the stale policy epoch before the downstream Locked check.
+        rejectIntent(i,q,abi.encodeWithSelector(P.EpochMismatch.selector));
+        assertEq(vault.nonce(),0);assertEq(registry.nonces(address(account)),2);
+        rejectSigned(address(vault),abi.encodeCall(V.proposeWithdrawal,(CAROL,1 ether)),
+            downstreamError(abi.encodeWithSelector(V.Locked.selector)));
+    }
+    function replayCredentialEpoch() internal {
+        A.Intent memory i=intent(address(limit),abi.encodeCall(L.pay,(CAROL,1 ether)));
+        A.Assertion memory q=sign(i);
+        bytes32 second=bytes32(uint256(2));
+        trackCredential(address(account),second);
+        uint256 previousEpoch=registry.accountKeyEpoch(address(account));
+        // Explicit test-only simulation of account-authenticated registry management,
+        // as in Gate 7B. No such production account management route is implemented.
+        vm.prank(address(account));
+        registry.registerCredential(second,
+            0x7cf27b188d034f7e8a52380304b51ac3c08969e277f21b35a60b48fc47669978,
+            0x07775510db8ed040293d9ac69f7430dbba7dade63ce982299e04b79d227873d1);
+        assertEq(registry.accountKeyEpoch(address(account)),previousEpoch+1);
+        assertEq(registry.activeCredentialCount(address(account)),2);
+        assertTrue(registry.canAuthorizeAtEpoch(address(account),CREDENTIAL,previousEpoch+1));
+        rejectIntent(i,q,abi.encodeWithSelector(P.EpochMismatch.selector));
+        // Original credential remains active; new valid epoch supports fresh execution.
+        i=intent(address(limit),abi.encodeCall(L.pay,(CAROL,1 ether)));q=sign(i);
+        executeIntent(i,q);
+        assertEq(registry.nonces(address(account)),3);assertEq(token.balanceOf(CAROL),1 ether);
+    }
+    function test_CrossDomainReplayIsolation() public {
+        fund(address(limit),LIMIT_GRANT,40 ether);
+        uint256 executedProposal=governor.proposalCount();
+        grant(VAULT_GRANT,address(vault),20 ether);
+        trackGrant(LIMIT_GRANT);
+        uint256 duplicate=prepare(address(treasury),
+            abi.encodeCall(T.releaseGrant,(LIMIT_GRANT,RELAY,1 ether,PURPOSE)));
+        replayNonceAndChain(executedProposal,duplicate);
+        replayVaultEpoch();
+        replayCredentialEpoch();
+        assertEq(token.totalSupply(),100 ether);
+        assertEq(token.balanceOf(address(treasury)),40 ether);
+        assertEq(token.balanceOf(address(vault)),20 ether);
+        assertEq(token.balanceOf(address(limit)),36 ether);
+        assertEq(token.balanceOf(ALICE),2 ether);
+        assertEq(token.balanceOf(BOB),1 ether);
+        assertEq(token.balanceOf(CAROL),1 ether);
+        assertEq(token.balanceOf(RELAY),0);
+        assertEq(limit.spent(),4 ether);
+        assertEq(registry.nonces(address(account)),3);
+        assertTrue(vault.locked());
+        assertFalse(governor.proposal(duplicate).executed);
         conserved();
     }
 }
