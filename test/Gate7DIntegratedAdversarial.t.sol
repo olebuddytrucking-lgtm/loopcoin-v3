@@ -571,12 +571,13 @@ contract Gate7DIntegratedAdversarialTest is Test {
 
         // A genuinely unused assertion fails on another chain, but still works on its own chain.
         i=intent(address(limit),abi.encodeCall(L.pay,(BOB,1 ether)));q=sign(i);
-        uint256 originalChain=block.chainid;
+        uint256 originalChain=this.currentTestChainId();
         bytes32 originalDomain=account.domainSeparator();
         vm.chainId(originalChain==31337?31338:31337);
         assertTrue(account.domainSeparator()!=originalDomain);
         rejectIntent(i,q,abi.encodeWithSelector(W.ChallengeMismatch.selector));
         vm.chainId(originalChain);
+        assertEq(this.currentTestChainId(),originalChain,"restored chain ID");
         assertEq(account.domainSeparator(),originalDomain);
         executeIntent(i,q);assertEq(token.balanceOf(BOB),1 ether);
         assertEq(registry.nonces(address(account)),2);
@@ -615,6 +616,10 @@ contract Gate7DIntegratedAdversarialTest is Test {
         executeIntent(i,q);
         assertEq(registry.nonces(address(account)),3);assertEq(token.balanceOf(CAROL),1 ether);
     }
+    // Read through an external call so the IR optimizer cannot rematerialize CHAINID
+    // after a test-only vm.chainId change in the calling function.
+    function currentTestChainId() external view returns(uint256){return block.chainid;}
+
     function test_CrossDomainReplayIsolation() public {
         fund(address(limit),LIMIT_GRANT,40 ether);
         uint256 executedProposal=governor.proposalCount();
