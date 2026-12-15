@@ -100,18 +100,28 @@ contract Gate7BCredentialLifecycleTest is Test {
             assertEq(count,counts[j]);
         }
     }
+    // Smaller hashes avoid a single oversized Yul ABI-encoding stack frame.
+    function credentialSnapshot(uint256 j) internal view returns(bytes32 h){
+        address a=address(accounts[j]);
+        h=keccak256(abi.encode(reg.activeCredentialCount(a),reg.accountKeyEpoch(a),reg.nonces(a),
+            accounts[j].initialized(),a.balance,token.balanceOf(a)));
+        for(uint256 s;s<=8;s++){
+            (bool e,bool active,uint256 x,uint256 y)=reg.getCredential(a,id(s));
+            h=keccak256(abi.encode(h,e,active,x,y));
+        }
+    }
+    function spendingSnapshot(uint256 j) internal view returns(bytes32){
+        L l=limits[j];
+        return keccak256(abi.encode(token.balanceOf(address(l)),l.spent(),l.lastPayment(),l.locked()));
+    }
+    function vaultSnapshot(uint256 j) internal view returns(bytes32){
+        V v=vaults[j];
+        return keccak256(abi.encode(token.balanceOf(address(v)),v.locked(),v.generation(),v.withdrawalEpoch(),v.nonce()));
+    }
     function snapshot() internal view returns(bytes32 h){
         h=keccak256(abi.encode(token.totalSupply(),token.balanceOf(B),token.balanceOf(C),token.balanceOf(OUTSIDER)));
         for(uint256 j;j<2;j++){
-            address a=address(accounts[j]);
-            h=keccak256(abi.encode(h,reg.activeCredentialCount(a),reg.accountKeyEpoch(a),reg.nonces(a),
-                accounts[j].initialized(),a.balance,token.balanceOf(a),token.balanceOf(address(limits[j])),
-                token.balanceOf(address(vaults[j])),limits[j].spent(),limits[j].lastPayment(),limits[j].locked(),
-                vaults[j].locked(),vaults[j].generation(),vaults[j].withdrawalEpoch(),vaults[j].nonce()));
-            for(uint256 s;s<=8;s++){
-                (bool e,bool active,uint256 x,uint256 y)=reg.getCredential(a,id(s));
-                h=keccak256(abi.encode(h,e,active,x,y));
-            }
+            h=keccak256(abi.encode(h,credentialSnapshot(j),spendingSnapshot(j),vaultSnapshot(j)));
         }
     }
     function reject(address caller,address target,bytes memory data,bytes memory expected) internal {
