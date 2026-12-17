@@ -28,16 +28,16 @@ amount.oninput = clearReview;
 byId('preview').onclick = () => {
   clearReview();
   if (!amount.value || !amount.validity.valid || !/^\d*\.?\d{0,2}$/.test(amount.value)) {
-    byId('review').textContent = 'Enter 0.01 to 5.00 demo NUVA with up to two decimal places.';
+    byId('review').textContent = 'Enter 0.01 to 5.00 Demo Credits with up to two decimal places.';
     return;
   }
   const cents = Math.round(amount.valueAsNumber * 100);
   if (spent + cents > 1000) {
-    byId('review').textContent = 'Remaining demo allowance is ' + format(1000 - spent) + ' NUVA.';
+    byId('review').textContent = 'Remaining demo allowance is ' + format(1000 - spent) + ' Demo Credits.';
     return;
   }
   pending = cents;
-  byId('review').textContent = 'Send ' + format(pending) + ' demo NUVA to the demo merchant?';
+  byId('review').textContent = 'Send ' + format(pending) + ' Demo Credits to the demo merchant?';
   byId('confirm').hidden = false;
 };
 
@@ -45,9 +45,9 @@ byId('confirm').onclick = () => {
   if (!pending) return;
   spent += pending;
   byId('spend').textContent = format(10000 - spent);
-  byId('total').textContent = format(60000 - spent) + ' NUVA';
+  byId('total').textContent = format(60000 - spent) + ' Demo Credits';
   const item = document.createElement('li');
-  item.textContent = 'Simulated payment of ' + format(pending) + ' NUVA';
+  item.textContent = 'Simulated payment of ' + format(pending) + ' Demo Credits';
   byId('activity').append(item);
   clearReview();
   byId('result').textContent = 'Demo payment complete. No real funds moved.';

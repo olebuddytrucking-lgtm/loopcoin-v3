@@ -12,11 +12,11 @@ These results are historical evidence for that commit, not an independent audit 
 
 ## Informational website
 
-The development branch contains website/index.html and website/app.html. The latter is a simulated demonstration only. The Wrangler configuration points to ./website. Cloudflare's last user-shown deployment was from main and failed; publication from the development branch and physical-device testing remain unverified.
+The development branch contains website/index.html and website/app.html. The latter is a simulated demonstration only. The Wrangler configuration points to ./website. Earlier Cloudflare deployment failures are historical; see the December 17 preview build record below. Public launch and physical-device testing remain unverified.
 
 ## Remaining gates
 
-Gates 6D (delayed vault unlock), 6E (protected withdrawal execution) and 6F (cross-chain replay) are implemented on this branch: a reported local baseline of 190 passing tests and 2,560,000 invariant calls with 0 reverts across seeds 0x1234, 0x5678, 0x9abc and 0xdef0. GitHub Actions results for the current head are the authoritative CI record. Independent audit, legal review, domain, trademark and proposed NUVA ticker clearance, official email and social accounts remain outstanding. Do not accept deposits, sell tokens, connect real wallets or deploy real-value currency.
+Gates 6D (delayed vault unlock), 6E (protected withdrawal execution) and 6F (cross-chain replay) are implemented on this branch: an earlier reported local baseline of 190 passing tests and 2,560,000 invariant calls with 0 reverts across seeds 0x1234, 0x5678, 0x9abc and 0xdef0. GitHub Actions results for the current head are the authoritative CI record. Independent audit, legal review, domain, trademark and proposed NUVA ticker clearance, official email and social accounts remain outstanding. Do not accept deposits, sell tokens, connect real wallets or deploy real-value currency.
 
 ## Remote Gates 6D–6F verification — December 14, 2026
 
@@ -40,11 +40,11 @@ The earlier partial-import status described the initial token and starter tests,
 
 ## Cloudflare website deployment
 
-Use the existing Workers project `nuvarethi-v3`. In Workers & Pages → nuvarethi-v3 → Settings → Build, check the connected repository is `olebuddytrucking-lgtm/nuvarethi-v3`. Set the production **build branch** to `development/v3-verification` and disable builds from other branches for this site. Leave the GitHub default branch unchanged.
+Use the existing Workers project `nuvarethi-v3`. In Workers & Pages → nuvarethi-v3 → Settings → Build, check the connected repository is `olebuddytrucking-lgtm/nuvarethi-v3`. Keep production publication locked; use preview-only builds for development validation. Leave the GitHub default branch unchanged.
 
-Run from the repository root with no build command and deploy with `npx wrangler deploy`. The root `wrangler.jsonc` serves only `website/`. No Solidity build, wallet, secrets in source, or paid services are required. Check the selected commit before starting a fresh build. Retrying an older failed build may reuse the wrong revision.
+Run from the repository root with no build command and use a local dry run; do not deploy until publication is authorized. The root `wrangler.jsonc` serves only `website/`. No Solidity build, wallet, secrets in source, or paid services are required. Check the selected commit before starting a fresh build. Retrying an older failed build may reuse the wrong revision.
 
-For a local check, run `npx wrangler deploy --dry-run`, then `npx wrangler dev --local`. Verify the same routes on the assigned public hostname after deployment.
+For a local check, run `npx wrangler deploy --dry-run`, then `npx wrangler dev --local`. Verify preview routes only when authorized and accessible.
 
 - Open `/` and follow the demo link to `/app`. Check that `/app.html` resolves to the same demo and an unknown path returns 404.
 - Review an amount, then edit it. Confirmation should disappear. Confirm two simulated payments of 5 and check that further payments are blocked.
@@ -65,4 +65,8 @@ Gate 7D initial test-only slice adds a shared-token fixture and four regressions
 
 Commit 9522151329615cb6ce86e29d6ceb46109dda5f95 passed all six jobs (runs 49458657112, 49458667253, 49458667095): 232 tests per job across 22 suites, 2,048,000 deep invariant calls, 131,072 standard invariant calls, 40,000 deep governance and 40,000 deep credential fuzz runs, zero failures/skips/reported invariant reverts. Ten nonblocking test mutability warnings, including the Gate 7D proof helper. The initial four integration tests passed.
 
-The next test-only slice adds scoped/deduplicated attempted identifiers, program and beneficiary accounting snapshots, and three regressions (7D-05 through 7D-07), targeting 235 tests across 22 suites. Compilation and execution remain pending CI; 7D-08 through 7D-10 are held. No separate invariant suite, production, dependency, main, spending or deployment changes; independent audit and authenticated credential recovery remain outstanding.
+The next test-only slice adds scoped/deduplicated attempted identifiers, program and beneficiary accounting snapshots, and three regressions (7D-05 through 7D-07), targeting 235 tests across 22 suites. Compilation and execution remain pending CI; 7D-08 through 7D-10 were held at that historical checkpoint. No separate invariant suite, production, dependency, main, spending or deployment changes; independent audit and authenticated credential recovery remain outstanding.
+
+## December 17, 2026 — current verified remote baseline
+
+Commit `210c1d682523115b6342898d9a8b7159bb716cba`: all six Solidity jobs passed 237 tests across 22 suites, with 0 failures and 0 skipped. [Push verification](https://github.com/olebuddytrucking-lgtm/nuvarethi-v3/actions/runs/50079343657), [PR verification](https://github.com/olebuddytrucking-lgtm/nuvarethi-v3/actions/runs/50079359355), and [four deep seeds](https://github.com/olebuddytrucking-lgtm/nuvarethi-v3/actions/runs/50079359315). Cloudflare preview build also passed; browser functionality is a separate verification requirement. Branch protection is not enabled. Gate 7D-10 remains pending protected integration; 238/238 is not a remote passing result. Independent security audit, legal and ownership checks remain outstanding. No production deployment, real funds, wallet connections, publication or spending is authorized.
