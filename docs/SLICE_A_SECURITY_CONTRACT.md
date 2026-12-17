@@ -1,7 +1,7 @@
 # Slice A — security contract
 Status: design requirements, not implemented or audited.
 ## Architecture decision
-Evaluate reviewed EVM multisig infrastructure against a narrow immutable NUVA vault. Do not assume a Safe guard covers module execution, delegatecall, upgrades or configuration changes. Reject any integration that cannot demonstrate complete mediation. No production deployment of the existing fixed-signer prototype.
+Evaluate reviewed EVM multisig infrastructure against a narrow immutable NUVRTH vault. Do not assume a Safe guard covers module execution, delegatecall, upgrades or configuration changes. Reject any integration that cannot demonstrate complete mediation. No production deployment of the existing fixed-signer prototype.
 ## Mandatory properties
 - Three distinct independent signers; two approvals for protected withdrawals; one lost signer must not prevent authorized replacement.
 - Bind approval to exact recipient, amount, account, chain, nonce and policy generation. No arbitrary execution, token approvals, delegatecall or upgrade bypass in dedicated vault.

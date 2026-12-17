@@ -2,7 +2,7 @@
 
 **Together, value grows.**
 
-Community-first digital currency research and simulated ecosystem. The demo uses non-monetary Demo Credits; ticker and brand clearance remain pending.
+Community-first digital currency research and simulated ecosystem. The demo uses non-monetary Demo Credits only. The experimental contract symbol is NUVRTH (provisional); the retired ticker remains on hold. This is a development-only metadata change, not trademark clearance or authorization for any token sale, mainnet deployment, or publication.
 
 ## Ecosystem
 

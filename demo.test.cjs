@@ -24,4 +24,4 @@ test('repeated confirmation does not duplicate payment',()=>{const d=setup();d.r
 test('navigation cancels review and changes active section',()=>{const d=setup();d.review();d.tabs[1].onclick();assert.equal(d.all.confirm.hidden,true);assert.equal(d.all.vault.hidden,false);assert.equal(d.all.pay.hidden,true)});
 test('vote disables button and reports demo-only feedback',()=>{const d=setup();d.tabs[2].onclick();d.all.vote.onclick();assert.equal(d.all.vote.disabled,true);assert.match(d.all.voteResult.textContent,/Demo vote recorded/)});
 test('reset requests page reload',()=>{const d=setup();d.all.reset.onclick();assert.equal(d.resetCount(),1)});
-test('website copy has no legacy ticker strings',()=>{for(const f of ['index.html','app.html','app.js'])assert.doesNotMatch(fs.readFileSync(path.join(__dirname,'website',f),'utf8'),/\bNUVA\b/)});
+test('website remains ticker-neutral',()=>{const website=path.join(__dirname,'website');for(const f of fs.readdirSync(website)){if(/\.(html|js|css|svg)$/i.test(f))assert.doesNotMatch(fs.readFileSync(path.join(website,f),'utf8'),/\b(?:NUVA|NUVRTH)\b/i,f)}});
