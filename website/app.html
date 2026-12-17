@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interactive demo · Nuvarethi</title>
+<meta name="description" content="Try a simulated payment or community vote. No real funds or wallet connection.">
+<meta name="theme-color" content="#092b25">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="brand.css">
+<link rel="stylesheet" href="app.css">
+<header><a class="brand" href="index.html"><img src="mark.svg" alt="">Nuvarethi</a><a href="index.html">← Website</a></header>
+<main>
+<h1>Interactive demo</h1>
+<p>DEMO ONLY · No real funds or credentials. NUVA is a proposed ticker, pending clearance.</p>
+<section class="balance">
+<small>Total simulated balance</small>
+<div id="total">600.00 NUVA</div>
+<p>Everyday: <span id="spend">100.00</span> · Vault: 500.00</p>
+</section>
+<noscript>Enable JavaScript to use this simulation.</noscript>
+<nav aria-label="Demo sections">
+<button data-tab="pay">Pay</button>
+<button data-tab="vault">Vault</button>
+<button data-tab="community">Community</button>
+<button data-tab="safety">Safety</button>
+</nav>
+<section id="pay">
+<h2>Preview a payment</h2>
+<label>Amount (demo NUVA)<input id="amount" type="number" inputmode="decimal" max="5" min="0.01" step="0.01" value="2">
+</label>
+<p>Demo merchant · Limit of 5 NUVA per payment and 10 NUVA per session.</p>
+<button id="preview">Review payment</button>
+<p id="review" role="status">
+</p>
+<button id="confirm" hidden>Confirm simulated payment</button>
+<p id="result" role="status">
+</p>
+</section>
+<section id="vault" hidden>
+<h2>Experimental savings safeguards</h2>
+<p>500 demo NUVA · Simulated lock</p>
+<p>Proposed design: two independent approvals, 48-hour unlock delay and delayed signer replacement. Recovery is not connected in this demo. This is not a security guarantee.</p>
+</section>
+<section id="community" hidden>
+<h2>Community</h2>
+<p>Example proposal: local community garden.</p>
+<button id="vote">Record demo vote</button>
+<p id="voteResult" role="status">
+</p>
+</section>
+<section id="safety" hidden>
+<h2>Safety center</h2>
+<p>Never share passwords, passkeys or recovery phrases. Verify recipients. No real wallet connection is available.</p>
+<p>Independent audit and recovery testing remain pending.</p>
+</section>
+<section>
+<h2>Activity</h2>
+<ul id="activity">
+<li>Demo account initialized</li>
+</ul>
+<button id="reset">Reset demo</button>
+</section>
+</main>
+<script src="app.js"></script>
+</html>
