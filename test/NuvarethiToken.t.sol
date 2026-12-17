@@ -9,6 +9,8 @@ contract NuvarethiTokenTest is Test {
         token.sealIssuer(address(this));
     }
     function testMintAndTransfer() public {
+        assertEq(token.name(), "Nuvarethi");
+        assertEq(token.symbol(), "NUVRTH");
         token.mint(address(this), 10 ether);
         token.transfer(address(0xBEEF), 3 ether);
         assertEq(token.balanceOf(address(0xBEEF)), 3 ether);
