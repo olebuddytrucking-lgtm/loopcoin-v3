@@ -1,0 +1,19 @@
+name: Demo regression
+on:
+  pull_request:
+    branches: [development/v3-verification]
+permissions:
+  contents: read
+jobs:
+  demo-regression:
+    name: demo-regression
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - name: Check JavaScript syntax
+        run: node --check website/app.js
+      - name: Run simulation regression tests
+        run: node --test demo.test.cjs

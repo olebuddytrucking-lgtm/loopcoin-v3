@@ -703,4 +703,95 @@ contract Gate7DIntegratedAdversarialTest is Test {
         assertEq(token.totalSupply(),100 ether);
         conserved();
     }
+
+    // 7D-10: Test-only normal lifecycle across the shared-token domains.
+    function testFuzz_IntegratedLifecycle(
+        uint256 spendSeed,
+        uint256 withdrawalSeed,
+        uint256 rewardSeed,
+        uint256 cooldownSeed
+    ) public {
+        uint256 spend=bound(spendSeed,1,5 ether);
+        uint256 withdrawal=bound(withdrawalSeed,1,30 ether);
+        uint256 reward=bound(rewardSeed,1,9 ether);
+        uint256 cooldown=bound(cooldownSeed,1 days,2 days);
+        bytes32 baseline=snapshot();
+
+        fund(address(vault),VAULT_GRANT,30 ether);
+        grant(LIMIT_GRANT,address(limit),40 ether);
+        grant(REWARD_GRANT,address(rewards),10 ether);
+        assertEq(token.balanceOf(address(treasury)),20 ether);
+        assertEq(token.totalSupply(),100 ether);
+        assertTrue(baseline!=snapshot());
+        conserved();
+
+        SpendingSnapshot memory initial=spendingSnapshot();
+        signedCall(address(limit),abi.encodeCall(L.pay,(ALICE,spend)));
+        signedCall(address(limit),abi.encodeCall(L.pay,(CAROL,spend)));
+        SpendingSnapshot memory within=spendingSnapshot();
+        assertEq(within.spent,2*spend);
+        assertEq(within.lastPayment,vm.getBlockTimestamp());
+        assertEq(within.balance,initial.balance-2*spend);
+        assertFalse(within.locked);
+        assertEq(token.balanceOf(ALICE),spend);
+        assertEq(token.balanceOf(CAROL),spend);
+        conserved();
+
+        vm.warp(within.lastPayment+cooldown);
+        signedCall(address(limit),abi.encodeCall(L.pay,(ALICE,spend)));
+        SpendingSnapshot memory afterCooldown=spendingSnapshot();
+        assertEq(afterCooldown.spent,spend);
+        assertEq(afterCooldown.lastPayment,vm.getBlockTimestamp());
+        assertEq(afterCooldown.balance,40 ether-3*spend);
+        assertEq(token.balanceOf(ALICE),2*spend);
+        conserved();
+
+        uint256 operationId=approvedWithdrawal(BOB,withdrawal);
+        vm.warp(vm.getBlockTimestamp()+vault.WITHDRAWAL_DELAY());
+        vm.prank(RELAY);vault.execute(operationId);
+        assertTrue(readOperation(operationId).executed);
+        assertEq(token.balanceOf(BOB),withdrawal);
+        assertEq(token.balanceOf(address(vault)),30 ether-withdrawal);
+        conserved();
+
+        trackProgram(PROGRAM);
+        trackBeneficiary(PROGRAM,BOB);
+        bytes32 root=keccak256(bytes.concat(keccak256(abi.encode(PROGRAM,BOB,reward))));
+        uint64 expiry=uint64(vm.getBlockTimestamp()+10 days);
+        uint256 creationId=govern(address(rewards),abi.encodeCall(D.createProgram,(PROGRAM,root,10 ether,expiry)));
+        assertTrue(governor.proposal(creationId).executed);
+        assertEq(rewards.reserved(),10 ether);
+        vm.prank(BOB);rewards.claim(PROGRAM,reward,new bytes32[](0));
+        assertTrue(rewards.claimed(PROGRAM,BOB));
+        uint256 unused=10 ether-reward;
+        assertEq(rewards.reserved(),unused);
+        assertEq(token.balanceOf(address(rewards)),unused);
+        assertEq(token.balanceOf(BOB),withdrawal+reward);
+        conserved();
+
+        vm.warp(uint256(expiry)+1);
+        trackEpoch(issuer.currentPeriod());
+        vm.prank(RELAY);rewards.closeExpired(PROGRAM);
+        (bytes32 finalRoot,uint256 remaining,uint64 finalExpiry,bool closed)=rewards.programs(PROGRAM);
+        assertEq(finalRoot,root);
+        assertEq(finalExpiry,expiry);
+        assertTrue(closed);
+        assertEq(remaining,0);
+        assertEq(rewards.reserved(),0);
+        assertEq(token.balanceOf(address(rewards)),0);
+        assertEq(token.balanceOf(address(treasury)),20 ether+unused);
+        conserved();
+
+        bytes32 recycled=keccak256("7D-10 normal reward recirculation");
+        grant(recycled,address(vault),unused);
+        assertEq(token.balanceOf(address(treasury)),20 ether);
+        assertEq(token.balanceOf(address(vault)),30 ether-withdrawal+unused);
+        assertEq(token.balanceOf(address(limit)),40 ether-3*spend);
+        assertEq(token.balanceOf(ALICE),2*spend);
+        assertEq(token.balanceOf(CAROL),spend);
+        assertEq(token.balanceOf(BOB),withdrawal+reward);
+        assertEq(token.totalSupply(),100 ether);
+        assertEq(registry.nonces(address(account)),5);
+        conserved();
+    }
 }

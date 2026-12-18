@@ -227,7 +227,7 @@ contract AccountModelHandler is Test {
   i=make(j,true,abi.encodeCall(V.proposeWithdrawal,(RECIPIENT,1)));success(j,i,sign(j,i));m[j].proposals++;
   unlockCycles++;assertModel();
  }
- // Gate 6E: signed protected withdrawal execution with real NUVA outflow.
+ // Gate 6E: signed protected withdrawal execution with real NUVRTH outflow.
  struct Outflow {uint256 j;uint256 id;uint256 amount;uint256 executedAt;}
  Outflow[] private outflows;
  function outflowCount() external view returns(uint256){return outflows.length;}
@@ -351,7 +351,7 @@ contract AccountModelHandler is Test {
   success(j,back,sign(j,back));m[j].proposals++;assertModel();
   crossChainCycles++;
  }
- // Every NUVA that left a vault maps to an executed withdrawal with two votes, a full delay and an open window.
+ // Every NUVRTH that left a vault maps to an executed withdrawal with two votes, a full delay and an open window.
  function assertOutflowLedger() external view {
   uint256[2] memory out;
   for(uint256 k;k<outflows.length;k++){

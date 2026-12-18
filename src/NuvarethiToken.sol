@@ -10,7 +10,7 @@ contract NuvarethiToken is ERC20, ERC20Permit, AccessControl {
     error IssuerSealed();
     error CapExceeded();
     error ZeroAddress();
-    constructor(uint256 hardCap, address admin) ERC20("Nuvarethi", "NUVA") ERC20Permit("Nuvarethi") {
+    constructor(uint256 hardCap, address admin) ERC20("Nuvarethi", "NUVRTH") ERC20Permit("Nuvarethi") {
         if (admin == address(0)) revert ZeroAddress();
         if (hardCap == 0) revert CapExceeded();
         cap = hardCap;
