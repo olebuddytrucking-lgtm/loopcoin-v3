@@ -730,7 +730,7 @@ contract Gate7DIntegratedAdversarialTest is Test {
         signedCall(address(limit),abi.encodeCall(L.pay,(CAROL,spend)));
         SpendingSnapshot memory within=spendingSnapshot();
         assertEq(within.spent,2*spend);
-        assertEq(within.lastPayment,block.timestamp);
+        assertEq(within.lastPayment,vm.getBlockTimestamp());
         assertEq(within.balance,initial.balance-2*spend);
         assertFalse(within.locked);
         assertEq(token.balanceOf(ALICE),spend);
@@ -741,13 +741,13 @@ contract Gate7DIntegratedAdversarialTest is Test {
         signedCall(address(limit),abi.encodeCall(L.pay,(ALICE,spend)));
         SpendingSnapshot memory afterCooldown=spendingSnapshot();
         assertEq(afterCooldown.spent,spend);
-        assertEq(afterCooldown.lastPayment,block.timestamp);
+        assertEq(afterCooldown.lastPayment,vm.getBlockTimestamp());
         assertEq(afterCooldown.balance,40 ether-3*spend);
         assertEq(token.balanceOf(ALICE),2*spend);
         conserved();
 
         uint256 operationId=approvedWithdrawal(BOB,withdrawal);
-        vm.warp(block.timestamp+vault.WITHDRAWAL_DELAY());
+        vm.warp(vm.getBlockTimestamp()+vault.WITHDRAWAL_DELAY());
         vm.prank(RELAY);vault.execute(operationId);
         assertTrue(readOperation(operationId).executed);
         assertEq(token.balanceOf(BOB),withdrawal);
@@ -757,7 +757,7 @@ contract Gate7DIntegratedAdversarialTest is Test {
         trackProgram(PROGRAM);
         trackBeneficiary(PROGRAM,BOB);
         bytes32 root=keccak256(bytes.concat(keccak256(abi.encode(PROGRAM,BOB,reward))));
-        uint64 expiry=uint64(block.timestamp+10 days);
+        uint64 expiry=uint64(vm.getBlockTimestamp()+10 days);
         uint256 creationId=govern(address(rewards),abi.encodeCall(D.createProgram,(PROGRAM,root,10 ether,expiry)));
         assertTrue(governor.proposal(creationId).executed);
         assertEq(rewards.reserved(),10 ether);
